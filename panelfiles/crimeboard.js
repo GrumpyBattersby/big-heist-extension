@@ -1334,7 +1334,7 @@
       elements: elements(),
       layout: { name: 'preset' },
       minZoom: 0.2, maxZoom: 2.5,
-      autoungrabify: !!OBS, userPanningEnabled: !OBS, userZoomingEnabled: !OBS, boxSelectionEnabled: false, autounselectify: !!OBS,
+      autoungrabify: !!OBS, userPanningEnabled: true, userZoomingEnabled: true, boxSelectionEnabled: false, autounselectify: !!OBS,
       style: retintStyles([
         // Everything on the board is projected light: see-through hologram pictures in thin glowing
         // frames, glowing labels with no solid boxes, glowing team-coloured beams between cards.

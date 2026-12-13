@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crime Board · Navigate</title>
+<!--
+  CRIME BOARD - PRIVATE NAVIGATION VIEW (added 2026-12-13)
+  Same read-only, key-gated feed as crimeboard-obs.html (GET /api/crimeboard/obs?key=...), so it can
+  never show a card the GM has added but not revealed - the server's publicBoard(false) strips
+  hidden items/links/notes before this page ever sees them. The ONLY difference from the OBS page is
+  that mouse drag/scroll pan + zoom are left turned on, so you can freely look around the board
+  yourself without touching the GM tool (which CAN see/add hidden cards and must stay private).
+
+  Use this in an ordinary browser tab (not inside OBS, not through Interact) on a second monitor or
+  your phone during the stream:
+      https://grumpybattersby.github.io/big-heist-extension/panelfiles/crimeboard-nav.html?key=YOUR_OBS_KEY
+  It still snaps to whatever the GM or Streamer.bot sends via "Show on stream" when that happens,
+  but otherwise you can pan/zoom freely in between. Cards can't be dragged or selected here - this
+  is look-only, same as the OBS view, just not locked to the camera.
+-->
+<link rel="stylesheet" href="crimeboard.css">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }</style>
+</head>
+<body>
+<div id="cb"></div>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    window.CRIMEBOARD_OBS = {
+      backendUrl: q.get('backend') || 'https://big-heist-backend.onrender.com',
+      key: q.get('key') || '',
+      clear: q.get('transparent') === '1',
+      interactive: true
+    };
+  })();
+</script>
+<script src="cytoscape.min.js"></script>
+<script src="crimeboard.js"></script>
+</body>
+</html>
