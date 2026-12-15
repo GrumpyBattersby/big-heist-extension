@@ -722,7 +722,7 @@ function mountBoard(app, deps, cfg) {
                 } else if (b.src === 'pending') {
                     const name = clip(b.name, LIMITS.name);
                     if (!name) return fail('Give the new lead a name.');
-                    const kind = ['person', 'robot', 'place', 'item'].includes(b.kind) ? b.kind : 'item';
+                    const kind = ['person', 'robot', 'place', 'item', 'crime', 'group'].includes(b.kind) ? b.kind : 'item';
                     if (recIndex.has(nameKey(name))) return fail(name + ' is already in M.A.C. - pick it from the list.');
                     card = { src: 'pending', name, type: KIND_TYPE[kind], details: clip(b.details, LIMITS.details), editedBy: by, editedAt: Date.now() };
                 } else {

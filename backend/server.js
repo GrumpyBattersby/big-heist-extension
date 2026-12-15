@@ -105,11 +105,16 @@ app.get('/api/status', (req, res) => {
 // identity, since only Streamer.bot (running on the streamer's own PC) ever calls this.
 // ============================
 let streamStatus = { rawLive: false, overrideMode: 'auto' }; // overrideMode: 'auto' | 'on' | 'off'
+// The panel starts on the advert and only switches to live while Streamer.bot keeps saying so. If no
+// live message has arrived within this window (Streamer.bot closed or crashed), 'auto' falls back
+// to the advert. Streamer.bot re-asserts live every ~1-2 min, so 10 min leaves plenty of slack.
+const LIVE_TTL_MS = 10 * 60 * 1000;
+let rawLiveAt = 0;
 
 function computeEffectiveLive() {
     if (streamStatus.overrideMode === 'on') return true;
     if (streamStatus.overrideMode === 'off') return false;
-    return !!streamStatus.rawLive;
+    return !!streamStatus.rawLive && (Date.now() - rawLiveAt) < LIVE_TTL_MS;
 }
 
 app.post('/api/push-stream-status', (req, res) => {
@@ -118,7 +123,7 @@ app.post('/api/push-stream-status', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
     const { rawLive, overrideMode } = req.body;
-    if (typeof rawLive === 'boolean') streamStatus.rawLive = rawLive;
+    if (typeof rawLive === 'boolean') { streamStatus.rawLive = rawLive; if (rawLive) rawLiveAt = Date.now(); }
     if (overrideMode === 'auto' || overrideMode === 'on' || overrideMode === 'off') streamStatus.overrideMode = overrideMode;
     res.json({ ok: true, effectiveLive: computeEffectiveLive(), streamStatus });
 });
