@@ -81,9 +81,12 @@ const CARD_TYPES = ['Person', 'Robot', 'Location', 'Evidence', 'Group', 'Crime',
 const FLAGS = { investigate: 'under investigation', apb: 'APB', cubed: 'cubed', dead: 'dead' };
 const FLAG_CLEARS = { cubed: ['apb', 'dead'], dead: ['apb', 'cubed', 'investigate'] };
 const FLAGGABLE = ['Person', 'Robot'];
-const KIND_TYPE = { person: 'Person', robot: 'Robot', place: 'Location', item: 'Evidence' };
+const KIND_TYPE = { person: 'Person', robot: 'Robot', place: 'Location', item: 'Evidence', crime: 'Crime', group: 'Group' };
 const IMG_BASE = process.env.CRIMEBOARD_IMG_BASE || 'https://grumpybattersby.github.io/big-heist-extension';
-const IMG_FOLDER = { person: 'people', robot: 'people', place: 'places', item: 'mac-items' };
+// crime/group cards share a folder for now (added 2026-12-14, alongside person/place/item) -
+// Crimes Data.json has no per-record image field yet, so these just render with no portrait
+// until case-file art exists; point IMG_FOLDER.crime/.group at a real folder once it does.
+const IMG_FOLDER = { person: 'people', robot: 'people', place: 'places', item: 'mac-items', crime: 'crimes', group: 'crimes' };
 
 // The two boards. Everything that differs between them lives here.
 const BOARDS = {
@@ -232,9 +235,16 @@ function normalize(b, cfg) {
     return out;
 }
 
-// Turns the three M.A.C. data files into one list of records. Records marked "active": false are
+// Turns the M.A.C. data files into one list of records. Records marked "active": false are
 // left out, the same way M.A.C. itself hides them.
-function buildCatalog(people, places, items) {
+// "crimes" (added 2026-12-14) is Crimes Data.json, which mixes three record shapes under one
+// "type" field - "crime" (an individual case file: victim/violation/suspects/conclusion/etc),
+// "group" (a perp group/gang: ringleader/persons/locations/size/armed), and "evidence". Only
+// "crime" and "group" become cards here (matching the "Crime" and "Group" kinds the board
+// already listed in CARD_TYPES but never had a data source for) - "evidence"-type records are
+// skipped for now since it's unclear yet whether they should fold into the existing Items
+// catalog instead of becoming their own card kind; revisit if/when that's decided.
+function buildCatalog(people, places, items, crimes) {
     const out = [];
     const each = (obj, fn) => {
         if (!obj || typeof obj !== 'object') return;
@@ -260,6 +270,22 @@ function buildCatalog(people, places, items) {
     each(items, (name, r) => {
         out.push({ key: nameKey(name), kind: 'item', name, sub: facts(r.category),
             details: text(r.description, r.details), img: imgUrl('item', name) });
+    });
+    each(crimes, (name, r) => {
+        const type = String(r.type || '').toLowerCase();
+        if (type === 'group') {
+            out.push({ key: nameKey(name), kind: 'group', name,
+                sub: facts(r.ringleader ? 'Ringleader: ' + r.ringleader : '', r.size, r.armed),
+                details: text(r.crimes ? 'Crimes: ' + r.crimes : '', r.persons ? 'Persons: ' + r.persons : '',
+                    r.locations ? 'Locations: ' + r.locations : '', r.notes),
+                img: imgUrl('group', name) });
+        } else if (type === 'crime') {
+            out.push({ key: nameKey(name), kind: 'crime', name,
+                sub: facts(r.status, r.violation, r.victim ? 'Victim: ' + r.victim : ''),
+                details: text(r.suspects ? 'Suspects: ' + r.suspects : '', r.conclusion, r.notes),
+                img: imgUrl('crime', name) });
+        }
+        // type === 'evidence' - intentionally skipped, see note above buildCatalog.
     });
     const seen = new Set();
     return out.filter(r => r.key && !seen.has(r.key) && seen.add(r.key)).sort((a, b) => a.name.localeCompare(b.name));
@@ -590,8 +616,8 @@ function mountBoard(app, deps, cfg) {
 
     // One M.A.C. list for both boards, so only the Crime Board takes the push.
     if (cfg.ownsCatalog) app.post('/api/crimeboard/catalog', pushOnly, bigJson, ready, (req, res) => {
-        const { people, places, items } = req.body || {};
-        const records = buildCatalog(people, places, items);
+        const { people, places, items, crimes } = req.body || {};
+        const records = buildCatalog(people, places, items, crimes);
         if (!records.length) return res.status(400).json({ error: 'No active people, places or items found in that push.' });
         const sig = crypto.createHash('sha1').update(JSON.stringify(records)).digest('hex');
         if (sig !== shared.catalog.sig) {

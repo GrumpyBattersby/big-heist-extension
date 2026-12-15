@@ -139,8 +139,8 @@
   }
   const famThumb = p => `<span class="ico tall" style="border-color:${TYPES.Person.color}"><img src="${esc(famImg(p))}" alt=""></span>`;
 
-  const KIND_TYPE = { person: 'Person', robot: 'Robot', place: 'Location', item: 'Evidence' };
-  const KIND_GROUP = { person: 'People', robot: 'People', place: 'Places', item: 'Items' };
+  const KIND_TYPE = { person: 'Person', robot: 'Robot', place: 'Location', item: 'Evidence', crime: 'Crime', group: 'Group' };
+  const KIND_GROUP = { person: 'People', robot: 'People', place: 'Places', item: 'Items', crime: 'Crimes', group: 'Perp Groups' };
   const isTall = type => type === 'Person' || type === 'Robot';
   const typeOf = t => TYPES[t] ? t : 'Evidence';
 
@@ -503,7 +503,8 @@
         </form>
         <form class="popover" id="pinForm" hidden>
           <span class="caption">Add to the board</span>
-          <div class="seg" role="group" aria-label="Where the card comes from">
+          <span class="pick-one">Choose one:</span>
+          <div class="seg" role="group" aria-label="Where the card comes from - choose one">
             <button type="button" id="srcLaw" aria-pressed="true">From M.A.C.</button>
             <button type="button" id="srcNew" aria-pressed="false">New clue</button>
           </div>
@@ -1163,7 +1164,8 @@
     pBody.innerHTML = `<form class="p-detail" id="pAddForm">
       <button type="button" class="back" id="pBack">← All cards</button>
       <h3>Add a card</h3>
-      <div class="seg" role="group" aria-label="Where the card comes from">
+      <span class="pick-one">Choose one:</span>
+      <div class="seg" role="group" aria-label="Where the card comes from - choose one">
         <button type="button" id="pSrcLaw" aria-pressed="${pAddSrc === 'record'}">From M.A.C.</button>
         <button type="button" id="pSrcNew" aria-pressed="${pAddSrc === 'player'}">New clue</button>
       </div>
@@ -1334,7 +1336,7 @@
       elements: elements(),
       layout: { name: 'preset' },
       minZoom: 0.2, maxZoom: 2.5,
-      autoungrabify: !!OBS, userPanningEnabled: true, userZoomingEnabled: true, boxSelectionEnabled: false, autounselectify: !!OBS,
+      autoungrabify: !!OBS, userPanningEnabled: !OBS || !!OBS.interactive, userZoomingEnabled: !OBS || !!OBS.interactive, boxSelectionEnabled: false, autounselectify: !!OBS,
       style: retintStyles([
         // Everything on the board is projected light: see-through hologram pictures in thin glowing
         // frames, glowing labels with no solid boxes, glowing team-coloured beams between cards.
