@@ -895,7 +895,7 @@
           });
         }
         html += `<li class="combo-group" role="presentation">${near.length ? 'No, it really is new' : 'Not in M.A.C. yet?'}</li>`;
-        [['person', 'Add as a new person'], ['place', 'Add as a new place'], ['item', 'Add as a new item']].forEach(([kind, label]) => {
+        [['person', 'Add as a new person'], ['place', 'Add as a new place'], ['item', 'Add as a new item'], ['crime', 'Add as a new crime'], ['group', 'Add as a new group']].forEach(([kind, label]) => {
           html += `<li role="option" class="new" id="${uid}-n${kind}" data-new="${kind}">
             <span class="ico${kind === 'person' ? ' tall' : ''} plus">+</span>
             <span class="txt"><b>${label}: “${esc(typed)}”</b><small>A new lead until the GM adds the case file</small></span></li>`;
