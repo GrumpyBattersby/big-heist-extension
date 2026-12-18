@@ -247,6 +247,42 @@ app.post('/api/push-snitch-line', (req, res) => {
 });
 
 // ============================
+// TIP LINE (added 2026-12-19) - while a perp walks across Crime Corner, every viewer's panel shows
+// CALL THE TIP LINE. Streamer.bot (PERP Random Walk) pushes the walk here with how long the perp
+// will be on screen; the panel polls GET /api/tip-line every couple of seconds (it's tiny and
+// public). The FIRST viewer to call claims it here, atomically, so everyone else is told at once
+// that they were beaten to it; the claim is then queued for Streamer.bot like any panel action.
+// ============================
+let tipLine = { active: false, walkId: '', perp: '', until: 0, claimedBy: null };
+
+app.post('/api/push-tip-line', (req, res) => {
+    const providedSecret = req.headers['x-push-secret'];
+    if (!secretOk(providedSecret, PUSH_SECRET)) {
+        return res.status(401).json({ error: 'Invalid push secret' });
+    }
+    const { active, walkId, perp, durationMs } = req.body || {};
+    const wid = String(walkId || '').slice(0, 40);
+    if (active) {
+        const ms = Math.max(0, Math.min(120000, Number(durationMs) || 0));
+        if (wid !== tipLine.walkId) tipLine.claimedBy = null;
+        tipLine = { active: true, walkId: wid, perp: String(perp || '').slice(0, 60), until: Date.now() + ms, claimedBy: tipLine.claimedBy };
+    } else if (!wid || wid === tipLine.walkId) {
+        tipLine.active = false;
+    }
+    res.json({ ok: true });
+});
+
+function tipLineOpen() {
+    return tipLine.active && !tipLine.claimedBy && Date.now() < tipLine.until;
+}
+
+app.get('/api/tip-line', viewerReadLimit, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const open = tipLineOpen();
+    res.json({ active: open, walkId: open ? tipLine.walkId : '', remainingMs: open ? tipLine.until - Date.now() : 0 });
+});
+
+// ============================
 // FEATURE FLAGS - lets the streamer hold a panel feature back after it's already been coded and
 // deployed, then reveal it on stream whenever they're actually ready, instead of it just
 // appearing for every viewer the moment new panel code goes live. Same GLOBAL-state pattern as
@@ -283,7 +319,9 @@ let featureFlags = {
     macSearch: true,
     // The players' Crime Board (button under the panel, players and the GM only) - added
     // 2026-10-30, defaults ON. Toggle via Big Heist - Toggle Feature same as every other flag here.
-    crimeBoard: true
+    crimeBoard: true,
+    // Tip line (perp walkers on Crime Corner) - added 2026-12-19, defaults ON.
+    tipLine: true
 };
 
 app.post('/api/push-feature-flags', (req, res) => {
@@ -793,6 +831,19 @@ app.post('/api/queue-action', queueIpLimit, (req, res) => {
     }
     if (pendingActions.length >= MAX_PENDING_ACTIONS) {
         return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    }
+
+    // Tip line: first caller wins, decided here so the rest are told straight away.
+    if (type === 'tipLineCall') {
+        if (!featureFlags.tipLine) return res.status(403).json({ error: 'not_allowed' });
+        const wid = payload && payload.walkId ? String(payload.walkId) : '';
+        if (!tipLine.active || wid !== tipLine.walkId || Date.now() >= tipLine.until) {
+            return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
+        }
+        if (tipLine.claimedBy) {
+            return res.status(409).json({ error: 'tip_taken', message: 'Someone beat you to it!' });
+        }
+        tipLine.claimedBy = identity.userId;
     }
 
     pendingActions.push({

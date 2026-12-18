@@ -346,8 +346,107 @@
         // (every 5th tick) the rest of the time, to avoid needless load when nothing urgent is
         // happening.
         const heistActive = lastFetchedData && lastFetchedData.bigHeist;
-        if (heistActive || pollTickCount % 5 === 0) fetchMyData();
+        const tipLineHot = Date.now() < tipLineHotUntil;
+        if (heistActive || tipLineHot || pollTickCount % 5 === 0) fetchMyData();
     }, 3000);
+
+    // ============================
+    // TIP LINE (added 2026-12-19) - while a perp walks across Crime Corner the backend says so at
+    // /api/tip-line (polled every 2s, it's tiny). Every viewer gets a CALL THE TIP LINE button; the
+    // first caller wins (the backend decides, so the rest hear "someone beat you to it" at once).
+    // While it's live, and for 40s after, the panel also fetches its own data every 3s so the Judge
+    // who gets the ARREST button sees it quickly.
+    // ============================
+    let tipLineHotUntil = 0;
+    let tipLineWalkId = "";
+    let tipLineCalledWalkId = "";
+    let tipLineEndsAt = 0;
+    let tipLineTotalMs = 1;
+    function tipLineEl(id) { return document.getElementById(id); }
+    function renderTipLine(state) {
+        const banner = tipLineEl("tipline-banner");
+        if (!banner) return;
+        const flagsOk = !lastFetchedData || !lastFetchedData.featureFlags || lastFetchedData.featureFlags.tipLine !== false;
+        if (state && state.active && flagsOk) {
+            if (state.walkId !== tipLineWalkId) {
+                tipLineWalkId = state.walkId;
+                tipLineTotalMs = Math.max(1, state.remainingMs);
+                const res = tipLineEl("tipline-result");
+                if (res) res.textContent = "";
+                const btn = tipLineEl("tipline-button");
+                if (btn) { btn.disabled = false; btn.textContent = "\u260E Call the tip line"; }
+            }
+            tipLineEndsAt = Date.now() + state.remainingMs;
+            tipLineHotUntil = Date.now() + 40000;
+            banner.hidden = false;
+        } else if (tipLineCalledWalkId && tipLineCalledWalkId === tipLineWalkId && Date.now() < tipLineEndsAt + 4000) {
+            banner.hidden = false; // keep the caller's result on show for a moment
+        } else {
+            banner.hidden = true;
+        }
+    }
+    function pollTipLine() {
+        if (!authToken && !sessionToken) return;
+        fetch(BACKEND_URL + "/api/tip-line", { cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (s) { renderTipLine(s); })
+            .catch(function () { /* keep quiet, try again next tick */ });
+    }
+    setInterval(pollTipLine, 2000);
+    setInterval(function () {
+        const bar = tipLineEl("tipline-timer-bar");
+        if (bar && tipLineEndsAt) bar.style.width = Math.max(0, Math.min(100, (tipLineEndsAt - Date.now()) / tipLineTotalMs * 100)) + "%";
+    }, 200);
+    document.addEventListener("click", function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest("#tipline-button") : null;
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = "Calling...";
+        const walkId = tipLineWalkId;
+        tipLineCalledWalkId = walkId;
+        const res = tipLineEl("tipline-result");
+        fetch(BACKEND_URL + "/api/queue-action", {
+            method: "POST",
+            headers: Object.assign({ "Content-Type": "application/json" }, getAuthHeaders()),
+            body: JSON.stringify({ type: "tipLineCall", payload: { walkId: walkId } })
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (body) { return { ok: r.ok, status: r.status, body: body }; });
+        }).then(function (out) {
+            if (out.ok) {
+                btn.textContent = "Tip received!";
+                if (res) res.textContent = "You were first! The Judges are on their way - watch the ticker.";
+                tipLineHotUntil = Date.now() + 40000;
+                setTimeout(fetchMyData, 2500);
+            } else {
+                btn.textContent = "Line busy";
+                if (res) res.textContent = (out.body && out.body.message) ? out.body.message : "Couldn't get through - try again.";
+                if (out.status !== 409) { btn.disabled = false; btn.textContent = "\u260E Call the tip line"; }
+            }
+        }).catch(function () {
+            btn.disabled = false;
+            btn.textContent = "\u260E Call the tip line";
+            if (res) res.textContent = "Couldn't get through - try again.";
+        });
+    });
+
+    // ============================
+    // RADIO BEEPS (added 2026-12-19) - a small button in the top corner, shown only to a Judge
+    // whose character is playing right now. It plays the radio beeps on stream for when they want
+    // to talk to Control. Streamer.bot checks again that they're playing before it plays.
+    // ============================
+    setInterval(function () {
+        const btn = document.getElementById("radio-beeps-button");
+        if (!btn) return;
+        const d = lastFetchedData;
+        btn.hidden = !(d && d.assignedJudgeName && d.judgeIsPlaying);
+    }, 1000);
+    document.addEventListener("click", function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest("#radio-beeps-button") : null;
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        queueAction("radioBeeps", {});
+        setTimeout(function () { btn.disabled = false; }, 4000);
+    });
 
     // Browsers throttle setInterval timers in backgrounded tabs (sometimes stretching a 15s
     // timer out to close to a minute) - this forces an immediate fetch the moment the tab

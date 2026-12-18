@@ -1524,6 +1524,37 @@
         color: #9fc8e0;
         letter-spacing: 2px;
     }
+    /* TIP LINE (added 2026-12-19) - shows over the top of the panel while a perp walks across Crime Corner */
+    #tipline-banner {
+        position: fixed; left: 8px; right: 8px; top: 8px; z-index: 9000;
+        background: linear-gradient(180deg, #3a0a0a, #1c0505);
+        border: 2px solid #ff3b2f; border-radius: 8px;
+        box-shadow: 0 0 18px rgba(255, 59, 47, 0.55);
+        padding: 10px 12px; text-align: center; color: #ffe9e6;
+        font-family: 'Oswald', 'Segoe UI', Arial, sans-serif;
+        animation: tipline-pulse 1s ease-in-out infinite alternate;
+    }
+    #tipline-banner[hidden] { display: none; }
+    @keyframes tipline-pulse { from { box-shadow: 0 0 8px rgba(255,59,47,0.35); } to { box-shadow: 0 0 22px rgba(255,59,47,0.85); } }
+    .tipline-title { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #ffb3ab; }
+    .tipline-button {
+        margin-top: 6px; width: 100%; padding: 10px 8px; border: 0; border-radius: 6px; cursor: pointer;
+        background: #ff3b2f; color: #fff; font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 1px;
+        text-transform: uppercase;
+    }
+    .tipline-button:disabled { background: #6b2a25; cursor: default; }
+    .tipline-timer { margin-top: 4px; height: 4px; background: #5a1b17; border-radius: 2px; overflow: hidden; }
+    .tipline-timer > div { height: 100%; background: #ffb3ab; width: 100%; }
+    .tipline-result { margin-top: 6px; font-size: 13px; }
+    /* RADIO BEEPS (added 2026-12-19) - small button, top right, playing Judges only */
+    #radio-beeps-button {
+        position: fixed; top: 6px; right: 6px; z-index: 8000;
+        padding: 3px 8px; border-radius: 4px; border: 1px solid #f5c518; cursor: pointer;
+        background: rgba(10, 20, 30, 0.85); color: #f5c518;
+        font-family: 'Oswald', 'Segoe UI', Arial, sans-serif; font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    }
+    #radio-beeps-button[hidden] { display: none; }
+    #radio-beeps-button:disabled { opacity: 0.5; cursor: default; }
 </style>
 <!-- Crime Board (players' shared investigation board) - styles are all scoped to #cb. -->
 <link rel="stylesheet" href="crimeboard.css">
@@ -1549,6 +1580,16 @@
     </div>
     <div class="refresh-hint">Panel stuck or doesn't look right? <a onclick="location.reload()">Click here to refresh</a>.</div>
     <div class="hazard-strip"></div>
+</div>
+
+<button id="radio-beeps-button" type="button" hidden title="Call Control">&#128251; Control</button>
+
+<!-- TIP LINE: shown by panel.js while a perp is walking across Crime Corner. -->
+<div id="tipline-banner" hidden>
+    <div class="tipline-title">Perp spotted on Crime Corner!</div>
+    <button class="tipline-button" id="tipline-button" type="button">&#9742; Call the tip line</button>
+    <div class="tipline-timer"><div id="tipline-timer-bar"></div></div>
+    <div class="tipline-result" id="tipline-result"></div>
 </div>
 
 <!-- The Crime Board (the Judges' or the Perps') draws itself into #cb, over the whole panel, when its button is clicked. -->
