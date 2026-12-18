@@ -1524,9 +1524,9 @@
         color: #9fc8e0;
         letter-spacing: 2px;
     }
-    /* TIP LINE (added 2026-12-19) - shows over the top of the panel while a perp walks across Crime Corner */
+    /* TIP LINE (added 2026-12-19) - shows above the yellow buttons while a perp walks across Crime Corner */
     #tipline-banner {
-        position: fixed; left: 8px; right: 8px; top: 8px; z-index: 9000;
+        margin-top: 10px;
         background: linear-gradient(180deg, #3a0a0a, #1c0505);
         border: 2px solid #ff3b2f; border-radius: 8px;
         box-shadow: 0 0 18px rgba(255, 59, 47, 0.55);
@@ -1568,6 +1568,13 @@
         <div id="status-message">Loading...</div>
     </div>
     <div id="glossary-overlay"></div>
+    <!-- TIP LINE: shown by panel.js while a perp is walking across Crime Corner, above the yellow buttons. -->
+    <div id="tipline-banner" hidden>
+        <div class="tipline-title">Perp spotted on Crime Corner!</div>
+        <button class="tipline-button" id="tipline-button" type="button">&#9742; Call the tip line</button>
+        <div class="tipline-timer"><div id="tipline-timer-bar"></div></div>
+        <div class="tipline-result" id="tipline-result"></div>
+    </div>
     <button class="glossary-open-button" id="glossary-open-button" type="button" style="display:none;">Item Glossary</button>
     <div id="achievements-overlay"></div>
     <button class="glossary-open-button" id="achievements-open-button" type="button" style="display:none;">Achievements</button>
@@ -1584,13 +1591,6 @@
 
 <button id="radio-beeps-button" type="button" hidden title="Call Control">&#128251; Control</button>
 
-<!-- TIP LINE: shown by panel.js while a perp is walking across Crime Corner. -->
-<div id="tipline-banner" hidden>
-    <div class="tipline-title">Perp spotted on Crime Corner!</div>
-    <button class="tipline-button" id="tipline-button" type="button">&#9742; Call the tip line</button>
-    <div class="tipline-timer"><div id="tipline-timer-bar"></div></div>
-    <div class="tipline-result" id="tipline-result"></div>
-</div>
 
 <!-- The Crime Board (the Judges' or the Perps') draws itself into #cb, over the whole panel, when its button is clicked. -->
 <div id="cb" hidden></div>
