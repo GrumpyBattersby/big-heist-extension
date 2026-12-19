@@ -56,7 +56,7 @@
     // panel.zip), so new/updated getaway art never needs a full panel.zip re-upload. No cache-bust
     // query string, same reasoning as items/.
     const GETAWAY_BASE_URL = "https://grumpybattersby.github.io/big-heist-extension/getaways";
-    // Static UI chrome (Judge alert icon, pickpocket alert, Juan's shop/closed/finders-fee
+    // Static UI chrome (Judge alert icon, pickpocket alert, Jean's shop/closed/finders-fee
     // portraits, the ISOCUBE background) - same GitHub Pages hosting as items/mugshots/getaways.
     // These used to be referenced as bare filenames (e.g. "juan-shop.png"), which only resolves if
     // that file sits right next to panel.html wherever it's actually served from - it never did,
@@ -156,7 +156,7 @@
     let showShopBrowser = false;
     // NEW - true from the moment the shop button is clicked until either the server's heat roll
     // comes back clean (mode "shopReady") or fails (mode "heatDenied"). Per user report: opening
-    // the shop instantly and only rejecting a few seconds later ("shop flashes open, then Juan
+    // the shop instantly and only rejecting a few seconds later ("shop flashes open, then Jean
     // turns you away") read as confusing/broken rather than cinematic - the check now gates entry
     // instead of racing it. See the shop button's click handler and the panelOverride
     // pre-processing block below for how this gets resolved.
@@ -983,18 +983,18 @@
     }
 
     // Shared by both ways of viewing the shop: the chat-triggered !shop command (server
-    // panelOverride, data.panelOverride.items) and the panel's own "Visit Juan's Emporium"
+    // panelOverride, data.panelOverride.items) and the panel's own "Visit Jean's Emporium"
     // button (instant client-side toggle, data.shopListing - pushed passively by Rotation
     // Script since it's static data that only changes on a restock). Both need the identical
-    // item list + Juan's quote, just with a different Back/Cancel button id and closing note.
+    // item list + Jean's quote, just with a different Back/Cancel button id and closing note.
     // Always fully interactive - Purchase Script/Sell Item/Finders Fee all re-check the heat/
     // haggle ban directly at the moment of the actual transaction now, so there's no window
     // where a click could slip through before a rejection lands, and no need to freeze anything
     // client-side while a background check is in flight.
     function buildShopHtml(shopItems, backButtonId, closingNote) {
-        let out = '<div class="section-title">Juan\'s Emporium</div>';
+        let out = '<div class="section-title">Jean\'s Emporium</div>';
         if (shopItems.length === 0) {
-            out += '<div class="items-text">Juan\'s shelves are bare right now.</div>';
+            out += '<div class="items-text">Jean\'s shelves are bare right now.</div>';
         } else {
             out += '<div class="shop-list">';
             shopItems.forEach(function (item, i) {
@@ -1003,8 +1003,8 @@
             });
             out += '</div>';
         }
-        out += '<div class="juan-quote">Juan taps the counter. "If it\'s on the shelf it has a price. If it\'s not on the shelf, I might be persuaded to find one for you, for the right fee of course."</div>';
-        out += '<button class="panel-shop-button" id="panel-finder-button">Ask Juan to Find Something</button>';
+        out += '<div class="juan-quote">Jean taps the counter. "If it\'s on the shelf it has a price. If it\'s not on the shelf, I might be persuaded to find one for you, for the right fee of course."</div>';
+        out += '<button class="panel-shop-button" id="panel-finder-button">Ask Jean to Find Something</button>';
         out += '<button class="panel-shop-button" id="panel-sell-button">Sell an Item</button>';
         out += '<button class="panel-back-button" id="' + backButtonId + '">&larr; ' + (backButtonId === "panel-shop-cancel" ? "Close" : "Back") + '</button>';
         if (closingNote) out += '<div class="panel-override-expiry">' + closingNote + '</div>';
@@ -1015,7 +1015,7 @@
     // showing (client toggle or server override) - by then the fast-poll burst already kicked
     // off by queueAction should have the real, resolved data ready to display.
     function showPurchaseConfirmation(itemName, price, wasServerOverride) {
-        purchaseConfirmationMessage = "You cut a deal with Juan, spending " + price + " creds on " + humanize(itemName) + ". You hide your contraband away - let's hope no Judges have you under surveillance...";
+        purchaseConfirmationMessage = "You cut a deal with Jean, spending " + price + " creds on " + humanize(itemName) + ". You hide your contraband away - let's hope no Judges have you under surveillance...";
         if (lastFetchedData) renderPerpSheet(lastFetchedData);
 
         setTimeout(function () {
@@ -1031,7 +1031,7 @@
     // showShopBrowser/queue a clearOverride) since nothing server-side changed - the player can
     // just try the same click again once this clears.
     function showQueueFailure() {
-        queueFailureMessage = "Juan didn't hear you over the noise in here - try that again in a moment.";
+        queueFailureMessage = "Jean didn't hear you over the noise in here - try that again in a moment.";
         if (lastFetchedData) renderPerpSheet(lastFetchedData);
 
         setTimeout(function () {
@@ -1045,7 +1045,7 @@
     // is rolled fresh server-side (Sell Item), so this can't quote an exact amount the way buying
     // can quote its already-known listed price.
     function showSellConfirmation(itemFullKey) {
-        sellConfirmationMessage = "You hand over your " + humanizeItemKey(itemFullKey) + ". Juan counts out a stack of creds without much ceremony.";
+        sellConfirmationMessage = "You hand over your " + humanizeItemKey(itemFullKey) + ". Jean counts out a stack of creds without much ceremony.";
         if (lastFetchedData) renderPerpSheet(lastFetchedData);
 
         setTimeout(function () {
@@ -1466,7 +1466,7 @@
     // html is just a fragment folded into the larger Judge Home Screen html - not its own
     // standalone render/flush like renderMacSearchResults above.
     function renderMacSearchBox() {
-        // Reuses the same panel-text-input/panel-urgent-button classes as the existing "Ask Juan"
+        // Reuses the same panel-text-input/panel-urgent-button classes as the existing "Ask Jean"
         // finder search (see finder-search-input/finder-search-button above) rather than inventing
         // new CSS classes that would need a separate stylesheet change - both are already styled
         // and already proven to render correctly inside this panel.
@@ -2296,7 +2296,7 @@
         // - NORMAL (final mugshot): genuinely never changes once picked (same mugshotVersion
         //   until the next real pick), so this keeps the original freeze-on-transition behavior.
         // Pending takes priority over everything else (a mugshot pick is a blocking action);
-        // panelOverride (Juan's Emporium shop/finders-fee/item-info) comes next, ahead of jailed -
+        // panelOverride (Jean's Emporium shop/finders-fee/item-info) comes next, ahead of jailed -
         // an active interaction the player just triggered takes priority over the passive jailed
         // state; jailed and normal come after. panelOverride naturally reverts to whichever of
         // jailed/normal applies once it's cleared or expires, since Sync To Extension prunes an
@@ -2521,10 +2521,10 @@
 
         // Any dedicated gameplay screen that should take priority over a playing/watching RPG
         // Perp's static portrait - jail/isocube, robbery (pending or the result cinematic),
-        // pickpocket-pending, and now EVERY Juan's Emporium-related state (shop browser, finder,
+        // pickpocket-pending, and now EVERY Jean's Emporium-related state (shop browser, finder,
         // item info, oi-warning, heat/offended denial, trade, shop entry pending) - covers the
-        // exact same reported bug ("Juan's images don't show up, it sticks on the RPG perp
-        // image") that was already fixed once for robbery/jail/pickpocket but missed the Juan's
+        // exact same reported bug ("Jean's images don't show up, it sticks on the RPG perp
+        // image") that was already fixed once for robbery/jail/pickpocket but missed the Jean's
         // flows entirely, since they all route through the generic overrideMode branch further
         // down. Deliberately EXCLUDES arrestAlert/distractAlert - the own-portrait-always-wins
         // rule established for Judges applies here too (a playing Perp being targeted by the
@@ -2680,7 +2680,7 @@
             // button underneath change. Previously this showed a generic judge-icon.png/DISTRACT
             // placeholder instead, replacing their own mugshot entirely.
             // Only rebuild on an actual transition, tracked as "override-<mode>" for shop/
-            // findersFee (their Juan portraits are static assets that never change, so no reason
+            // findersFee (their Jean portraits are static assets that never change, so no reason
             // to reload them) - but for itemInfo specifically, the key ALSO includes the item name
             // and image filename, since the mode can stay "itemInfo" across two different lookups,
             // or the same item's data can newly gain an image (exactly what happened here: a
@@ -2699,13 +2699,13 @@
                 const overrideImages = {
                     shop: UI_BASE_URL + "/juan-shop.png",
                     findersFee: UI_BASE_URL + "/juan-findersfee.png"
-                    // itemInfo has no fixed Juan portrait - uses the item's own image instead,
+                    // itemInfo has no fixed Jean portrait - uses the item's own image instead,
                     // built into rest-of-content below since it's item-specific, not static.
                 };
                 let topRowHtml = '<div class="stacked-panel">';
                 topRowHtml += '<div id="name-status-area"></div>';
                 if (overrideImages[overrideMode]) {
-                    topRowHtml += '<div class="juan-frame"><img src="' + overrideImages[overrideMode] + '" alt="Juan\'s Emporium"></div>';
+                    topRowHtml += '<div class="juan-frame"><img src="' + overrideImages[overrideMode] + '" alt="Jean\'s Emporium"></div>';
                 } else if (overrideMode === "itemInfo") {
                     const itemImg = data.panelOverride.imageFile;
                     topRowHtml += '<div class="juan-frame item-info-frame">';
@@ -2719,7 +2719,7 @@
                     // "show" = local/citywide heat too high (Sector Chief Judge Stohl's domain) -
                     // shows Stohl instead of the generic "shop closed" graphic, matching the OBS
                     // Heat Overflow cinematic. "personal" heat denial keeps the plain closed-shop
-                    // image, since that's just Juan being cautious, not a Judge crackdown.
+                    // image, since that's just Jean being cautious, not a Judge crackdown.
                     const heatSourceForTopRow = (data.panelOverride && data.panelOverride.heatSource) || "personal";
                     if (heatSourceForTopRow === "show") {
                         topRowHtml += '<div class="juan-frame alert-frame-purple"><img src="' + JUDGES_BASE_URL + '/' + encodeURIComponent("Stohl Mad.png") + '" alt="Judges are all over the area"></div>';
@@ -2806,12 +2806,12 @@
                 lastKnownTopRowMode = "graffiti-pending";
             }
         } else if (showFinderPage) {
-            // Same juan-shop.png treatment as the shop browser - this is still a Juan's
+            // Same juan-shop.png treatment as the shop browser - this is still a Jean's
             // Emporium interaction, just the search step of the finder flow specifically.
             if (lastKnownTopRowMode !== "client-finder") {
                 let topRowHtml = '<div class="stacked-panel">';
                 topRowHtml += '<div id="name-status-area"></div>';
-                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Juan\'s Emporium"></div>';
+                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Jean\'s Emporium"></div>';
                 topRowHtml += '</div>';
 
                 document.getElementById("top-row").innerHTML = topRowHtml;
@@ -2819,11 +2819,11 @@
             }
         } else if (shopEntryPending) {
             // Same juan-shop.png treatment as the shop browser itself - visually this IS the
-            // "walking in" beat, just before we know whether Juan actually lets them in.
+            // "walking in" beat, just before we know whether Jean actually lets them in.
             if (lastKnownTopRowMode !== "client-shop-pending") {
                 let topRowHtml = '<div class="stacked-panel">';
                 topRowHtml += '<div id="name-status-area"></div>';
-                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Juan\'s Emporium"></div>';
+                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Jean\'s Emporium"></div>';
                 topRowHtml += '</div>';
 
                 document.getElementById("top-row").innerHTML = topRowHtml;
@@ -2833,13 +2833,13 @@
             // Was missing entirely before - the instant client-side shop toggle only ever
             // updated the bottom content, leaving whatever top-row was already showing (usually
             // the normal mugshot/status) untouched. That's exactly the "mix of mugshot and
-            // Juan's" bug reported - the bottom said Juan's Emporium while the top still showed
+            // Jean's" bug reported - the bottom said Jean's Emporium while the top still showed
             // the player's own status badge. Matches the same juan-shop.png treatment the
             // server-driven shop override already uses.
             if (lastKnownTopRowMode !== "client-shop") {
                 let topRowHtml = '<div class="stacked-panel">';
                 topRowHtml += '<div id="name-status-area"></div>';
-                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Juan\'s Emporium"></div>';
+                topRowHtml += '<div class="juan-frame"><img src="' + UI_BASE_URL + '/juan-shop.png" alt="Jean\'s Emporium"></div>';
                 topRowHtml += '</div>';
 
                 document.getElementById("top-row").innerHTML = topRowHtml;
@@ -2903,7 +2903,7 @@
             nameStatusHtml += '<div class="status-badge status-judge-duty">WATCHING</div>';
         } else if (overrideMode === "shop") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' arrives at...</div>';
-            nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
+            nameStatusHtml += '<div class="flavor-text">Jean\'s Emporium</div>';
         } else if (overrideMode === "findersFee") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' calls in a favor...</div>';
         } else if (overrideMode === "itemInfo") {
@@ -2917,7 +2917,7 @@
         } else if (overrideMode === "heatDenied") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' is turned away at the door...</div>';
         } else if (overrideMode === "offendedDenied") {
-            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' has offended Juan...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' has offended Jean...</div>';
         } else if (overrideMode === "tradeIncoming") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' has an offer waiting...</div>';
         } else if (overrideMode === "tradeSent") {
@@ -2935,16 +2935,16 @@
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
         } else if (showFinderPage) {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' makes a request...</div>';
-            nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
+            nameStatusHtml += '<div class="flavor-text">Jean\'s Emporium</div>';
         } else if (shopEntryPending) {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' walks in to...</div>';
-            nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
+            nameStatusHtml += '<div class="flavor-text">Jean\'s Emporium</div>';
         } else if (showShopBrowser) {
             // Same gap as the top-row fix above - showShopBrowser wasn't part of this chain at
             // all, so the status badge (WANTED/CITIZEN/UNDER SURVEILLANCE) kept showing even
-            // while the bottom content said Juan's Emporium.
+            // while the bottom content said Jean's Emporium.
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' arrives at...</div>';
-            nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
+            nameStatusHtml += '<div class="flavor-text">Jean\'s Emporium</div>';
         } else {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
 
@@ -3126,7 +3126,7 @@
             const itemName = (data.panelOverride && data.panelOverride.itemName) || "";
             const askingPrice = (data.panelOverride && data.panelOverride.askingPrice) || 0;
             html += '<div class="section-title">Finder\'s Fee</div>';
-            html += '<div class="juan-quote">Juan glances around, then leans in close. "I know a guy who knows a guy..."</div>';
+            html += '<div class="juan-quote">Jean glances around, then leans in close. "I know a guy who knows a guy..."</div>';
             html += '<div class="shop-instruction">He can get his hands on <strong>' + escapeHtml(humanize(itemName)) + '</strong> - for the right price. He wants <span class="creds-text">' + askingPrice + '</span> creds. Your call.</div>';
             html += '<input type="text" class="panel-text-input" id="haggle-offer-input" placeholder="Your offer...">';
             html += '<button class="panel-urgent-button" id="haggle-offer-button">Make Offer</button>';
@@ -3168,14 +3168,14 @@
             const heatSource = (data.panelOverride && data.panelOverride.heatSource) || "personal";
             html += '<div class="section-title">Turned Away</div>';
             if (heatSource === "show") {
-                html += '<div class="juan-quote">Juan doesn\'t even look up. "Not tonight. Judges are all over this whole area lately - can\'t risk it with anyone right now."</div>';
+                html += '<div class="juan-quote">Jean doesn\'t even look up. "Not tonight. Judges are all over this whole area lately - can\'t risk it with anyone right now."</div>';
             } else {
-                html += '<div class="juan-quote">Juan doesn\'t even look up. "Not tonight. You specifically are carrying too much heat for my liking - come back when things have cooled off."</div>';
+                html += '<div class="juan-quote">Jean doesn\'t even look up. "Not tonight. You specifically are carrying too much heat for my liking - come back when things have cooled off."</div>';
             }
             html += '<button class="panel-back-button" id="panel-back-button">&larr; Back</button>';
         } else if (overrideMode === "offendedDenied") {
             html += '<div class="section-title">Deal\'s Off</div>';
-            html += '<div class="juan-quote">Juan\'s face goes cold. "That offer is an insult. Get out of my shop - and don\'t come back until you\'ve learned some manners."</div>';
+            html += '<div class="juan-quote">Jean\'s face goes cold. "That offer is an insult. Get out of my shop - and don\'t come back until you\'ve learned some manners."</div>';
             html += '<button class="panel-back-button" id="panel-back-button">&larr; Back</button>';
         } else if (overrideMode === "tradeIncoming") {
             const ov = data.panelOverride || {};
@@ -3316,10 +3316,10 @@
             // finderSearch, which triggers the same server-side Finders Fee System logic a chat
             // command would have, setting the findersFee panelOverride (which takes over from
             // this view automatically once it arrives, per the normal override-priority chain).
-            html += '<div class="section-title">Ask Juan to Find Something</div>';
-            html += '<div class="shop-instruction">What are you after? Juan can get almost anything - for the right price.</div>';
+            html += '<div class="section-title">Ask Jean to Find Something</div>';
+            html += '<div class="shop-instruction">What are you after? Jean can get almost anything - for the right price.</div>';
             html += '<input type="text" class="panel-text-input" id="finder-search-input" placeholder="Item name...">';
-            html += '<button class="panel-urgent-button" id="finder-search-button">Ask Juan</button>';
+            html += '<button class="panel-urgent-button" id="finder-search-button">Ask Jean</button>';
             html += '<button class="panel-back-button" id="panel-finder-cancel">&larr; Cancel</button>';
         } else if (showPickpocketPicker) {
             // Client-side only - no server panelOverride involved, since this is just a quick
@@ -3339,11 +3339,11 @@
             }
             html += '<button class="panel-back-button" id="panel-pickpocket-cancel">&larr; Cancel</button>';
         } else if (shopEntryPending) {
-            // Waiting on the server's heat roll before deciding whether Juan actually lets them
+            // Waiting on the server's heat roll before deciding whether Jean actually lets them
             // in - see shopEntryPending above. No buttons here on purpose; this resolves itself
             // automatically within a couple of seconds (or via the safety-net timeout).
             html += '<div class="section-title">Walking In...</div>';
-            html += '<div class="juan-quote">You head toward Juan\'s place, keeping half an eye on who\'s watching.</div>';
+            html += '<div class="juan-quote">You head toward Jean\'s place, keeping half an eye on who\'s watching.</div>';
         } else if (showShopBrowser) {
             // Instant, client-side - no queued action or server round-trip needed just to
             // browse, since shopListing is passive data pushed by Rotation Script whenever the
@@ -3356,7 +3356,7 @@
             // passive shop-style listing needed just to browse what you own.
             const sellKeys = Object.keys(data.inventory || {}).filter(function (k) { return data.inventory[k] > 0; });
 
-            html += '<div class="section-title">Sell to Juan</div>';
+            html += '<div class="section-title">Sell to Jean</div>';
             if (sellKeys.length === 0) {
                 html += '<div class="items-text">You have nothing to sell.</div>';
             } else {
@@ -3368,7 +3368,7 @@
                 });
                 html += '</div>';
             }
-            html += '<div class="juan-quote">Juan looks over your gear. "Forty cents on the value, take it or leave it."</div>';
+            html += '<div class="juan-quote">Jean looks over your gear. "Forty cents on the value, take it or leave it."</div>';
             html += '<button class="panel-back-button" id="panel-sell-cancel">&larr; Cancel</button>';
         } else if (showLayLowBrowser) {
             // Client-side only, same reasoning as Sell/Pickpocket - the player's own inventory
@@ -3737,7 +3737,7 @@
             const effectiveBanUntil = Math.max(data.shopBannedUntil || 0, data.offendedBannedUntil || 0);
             const shopBanned = effectiveBanUntil > nowSecondsForBan;
 
-            // Neither Juan's Emporium nor Pickpocket make sense while actually serving time in
+            // Neither Jean's Emporium nor Pickpocket make sense while actually serving time in
             // the cubes - hide both entirely rather than showing them and letting a click either
             // silently fail or (worse) queue an action that has to be rejected server-side. Uses
             // the same stillJailed check already computed above for the status badge/countdown,
@@ -3752,10 +3752,10 @@
                     html += '<div class="panel-override-expiry">Can\'t do that from the cubes.</div>';
                 } else if (isLayingLow) {
                     html += personalHeatForShopMsg <= 0
-                        ? '<div class="panel-override-expiry">Heat\'s clear - hit Lay Low below to head back out and visit Juan\'s again.</div>'
-                        : '<div class="panel-override-expiry">You\'re laying low - being anywhere near Juan\'s is the last thing you want right now.</div>';
+                        ? '<div class="panel-override-expiry">Heat\'s clear - hit Lay Low below to head back out and visit Jean\'s again.</div>'
+                        : '<div class="panel-override-expiry">You\'re laying low - being anywhere near Jean\'s is the last thing you want right now.</div>';
                 } else if (shopBanned) {
-                    html += '<div class="panel-override-expiry">Juan doesn\'t want to see you right now. Try again later.</div>';
+                    html += '<div class="panel-override-expiry">Jean doesn\'t want to see you right now. Try again later.</div>';
                     // Test-mode only: shows exactly how long is left on the current ban (regardless
                     // of which reason triggered it) and a way to bypass it entirely, since waiting
                     // out a real 1-20 minute cooldown isn't practical while actively testing.
@@ -3763,11 +3763,11 @@
                         const secondsLeft = effectiveBanUntil - nowSecondsForBan;
                         const minsLeft = Math.floor(secondsLeft / 60);
                         const secsLeft = secondsLeft % 60;
-                        html += '<div class="panel-override-expiry">[Test mode] ' + minsLeft + 'm ' + secsLeft + 's until Juan\'s reopens naturally.</div>';
-                        html += '<button class="panel-back-button" id="panel-force-open-button">[Test] Force Open Juan\'s</button>';
+                        html += '<div class="panel-override-expiry">[Test mode] ' + minsLeft + 'm ' + secsLeft + 's until Jean\'s reopens naturally.</div>';
+                        html += '<button class="panel-back-button" id="panel-force-open-button">[Test] Force Open Jean\'s</button>';
                     }
                 } else {
-                    html += '<button class="panel-shop-button" id="panel-shop-button">Visit Juan\'s Emporium</button>';
+                    html += '<button class="panel-shop-button" id="panel-shop-button">Visit Jean\'s Emporium</button>';
                 }
             }
             if (!stillJailed && !isLayingLow) {
@@ -4046,7 +4046,7 @@
             shopButton.addEventListener("click", function () {
                 // CHANGED per user report: this used to open the shop instantly and only reject a
                 // few seconds later via panelOverride once the background heat roll came back -
-                // "shop flashes open, then Juan turns you away" read as confusing/broken rather
+                // "shop flashes open, then Jean turns you away" read as confusing/broken rather
                 // than cinematic. Now the check gates entry: show a brief "walking in" state,
                 // fire the heat roll, and only open the shop (or show the rejection) once the
                 // server's actually answered - see the shopEntryPending resolution block above.
@@ -4161,7 +4161,7 @@
         const sellButton = document.getElementById("panel-sell-button");
         if (sellButton) {
             sellButton.addEventListener("click", function () {
-                // Lives inside Juan's shop page now (not a standalone top-level button), so it
+                // Lives inside Jean's shop page now (not a standalone top-level button), so it
                 // inherits all the same access rules the shop already enforces - heat ban hides
                 // the whole page before this button is ever reachable, and Sell Item itself now
                 // re-checks the ban directly too. Same transition pattern as the Finder button.
@@ -4205,7 +4205,7 @@
         if (layLowButton) {
             layLowButton.addEventListener("click", function () {
                 // Standalone button on the normal sheet, not inside the shop page (unlike Sell) -
-                // this is about the player's own gear, not a Juan's Emporium interaction, so it
+                // this is about the player's own gear, not a Jean's Emporium interaction, so it
                 // isn't gated by shop bans/heat checks.
                 showLayLowBrowser = true;
                 if (lastFetchedData) renderPerpSheet(lastFetchedData);
@@ -4929,7 +4929,7 @@ function escapeHtml(str) {
     //      show/hide call (from fetchMyData, once per poll) rather than being re-evaluated as part
     //      of the normal render.
     //   2. Action entry points inside the character sheet itself (Rob Somewhere, Pickpocket
-    //      Someone, Visit Juan's Emporium, The Big Heist) - these get rebuilt from scratch on
+    //      Someone, Visit Jean's Emporium, The Big Heist) - these get rebuilt from scratch on
     //      every renderPerpSheet call, so they're gated inline with the featureOn(data, key) check
     //      right where each button gets added to the HTML string, rather than a separate function.
     //
@@ -4968,7 +4968,7 @@ function escapeHtml(str) {
     }
 
     // Used inline inside renderPerpSheet for the action buttons that live inside the character
-    // sheet itself (Robbery/Pickpocket/Big Heist/Juan's) - see the block comment above.
+    // sheet itself (Robbery/Pickpocket/Big Heist/Jean's) - see the block comment above.
     function featureOn(data, key) {
         return !!(data && data.featureFlags && data.featureFlags[key]);
     }
@@ -5244,8 +5244,8 @@ function escapeHtml(str) {
             const shopWeight = def.shopWeight || 0;
             const stealLocations = Array.isArray(def.stealLocations) ? def.stealLocations : [];
 
-            // Cost line only shows when Juan can actually stock it (shopWeight > 0) - just the
-            // number range now, no "Juan's Emporium" wording per the updated template.
+            // Cost line only shows when Jean can actually stock it (shopWeight > 0) - just the
+            // number range now, no "Jean's Emporium" wording per the updated template.
             const costText = (shopWeight > 0 && (priceMin || priceMax))
                 ? "Cost: " + (priceMin || 0) + "-" + (priceMax || 0) + " creds"
                 : null;
