@@ -3060,6 +3060,13 @@
                 // isWatchingJudge so the very next poll shows the normal perp sheet instead.
                 html += '<button class="panel-back-button" id="panel-judge-play-perp-button">Play as a Perp instead</button>';
             }
+        } else if (isWatchingPerpScreen && !overrideMode) {
+            // WATCHING PERP SCREEN (2026-12-20) - same idea as the Watching Judge screen: a crew perp
+            // player (Quin, Flink) whose character is off screen watches as that character. They get
+            // RUN 'EM OFF! when a crime kicks off (distractAlert, below) and the Crime Board, and can
+            // switch to playing as an ordinary perp of their own ("togglePerpAnonMode").
+            html += '<div class="items-text">Watching the scene as ' + escapeHtml(data.assignedPerpName) + '. When a crime kicks off and the Judges are slow, you\'ll get the chance to run the crook off.</div>';
+            html += '<button class="panel-back-button" id="panel-perp-play-anon-button">Play as an ordinary perp instead</button>';
         } else if (overrideMode === "robberyResult" && !robberyResultDismissed) {
             const rd = robberyCinematicData || {};
             const perpName = escapeHtml(rd.perpName || data.name || "");
@@ -3682,6 +3689,10 @@
             if (data.isJudgeAccount && data.judgePlayingAsPerp) {
                 html += '<button class="panel-back-button" id="panel-judge-back-to-judge-button">Back to Judge duty</button>';
             }
+            // 2026-12-20: a crew perp player playing as an ordinary perp gets a way back too
+            if (data.isPerpAccount && data.perpPlayingAnonymous) {
+                html += '<button class="panel-back-button" id="panel-perp-back-to-char-button">Back to ' + escapeHtml(data.perpCharacterName || "my character") + '</button>';
+            }
 
             html += '<div class="section-title">Skills</div>';
             const skillKeys = Object.keys(data.skills || {}).sort();
@@ -4020,6 +4031,12 @@
                 queueAction("toggleJudgePerpMode", {});
             });
         }
+
+        // 2026-12-20: crew perp toggle - both buttons flip the same server-side list
+        ["panel-perp-play-anon-button", "panel-perp-back-to-char-button"].forEach(function (id) {
+            const b = document.getElementById(id);
+            if (b) b.addEventListener("click", function () { b.disabled = true; queueAction("togglePerpAnonMode", {}); });
+        });
 
         const judgeBackToJudgeButton = document.getElementById("panel-judge-back-to-judge-button");
         if (judgeBackToJudgeButton) {
