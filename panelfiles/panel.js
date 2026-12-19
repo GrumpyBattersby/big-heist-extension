@@ -414,7 +414,7 @@
         }).then(function (out) {
             if (out.ok) {
                 btn.textContent = "Tip received!";
-                if (res) res.textContent = "You were first! The Judges are on their way - watch the ticker.";
+                if (res) res.textContent = "Tip received! The Judges are checking it out - watch the ticker.";
                 tipLineHotUntil = Date.now() + 40000;
                 setTimeout(fetchMyData, 2500);
             } else {
@@ -2570,7 +2570,7 @@
                     topRowHtml += '<div class="judge-name-title">' + escapeHtml(data.assignedJudgeName) + '</div>';
                 } else {
                     topRowHtml += '<div class="juan-frame judge-portrait-frame judge-alert-yellow-border"><img src="' + UI_BASE_URL + '/judge-icon.png" alt="Judge"></div>';
-                    topRowHtml += '<div class="judge-name-title">JUDGE ' + escapeHtml(data.name).toUpperCase() + '</div>';
+                    topRowHtml += '<div class="judge-name-title">JUDGE ' + nameShown(data).toUpperCase() + '</div>';
                 }
                 topRowHtml += renderJudgeSkillsLine(data);
                 topRowHtml += '</div>';
@@ -2855,7 +2855,7 @@
                 topRowHtml += '<div id="name-status-area"></div>';
                 topRowHtml += '<div class="isocube-frame" id="isocube-frame">';
                 topRowHtml += '<img src="' + UI_BASE_URL + '/isocube.png" alt="ISOCUBE">';
-                topRowHtml += '<div class="isocube-name" id="isocube-name" style="font-size:' + isoCubeNameFontSize(data.name) + 'px">' + escapeHtml(data.name) + '</div>';
+                topRowHtml += '<div class="isocube-name" id="isocube-name" style="font-size:' + isoCubeNameFontSize(data.name) + 'px">' + nameShown(data) + '</div>';
                 topRowHtml += '<div class="isocube-digit isocube-digit-hours" id="isocube-hours">00</div>';
                 topRowHtml += '<div class="isocube-digit isocube-digit-minutes" id="isocube-minutes">00</div>';
                 topRowHtml += '<div class="isocube-digit isocube-digit-seconds" id="isocube-seconds">00</div>';
@@ -2897,57 +2897,57 @@
             // Real account name + an ON DUTY badge instead of the crime-game WANTED/CITIZEN status
             // badge, which has no meaning for a Judge - the RPG character name itself already sits
             // under the portrait above, built into the top-row markup.
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
             nameStatusHtml += '<div class="status-badge status-judge-duty">ON DUTY</div>';
         } else if (isWatchingJudgeScreen) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
             nameStatusHtml += '<div class="status-badge status-judge-duty">WATCHING</div>';
         } else if (overrideMode === "shop") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' arrives at...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' arrives at...</div>';
             nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
         } else if (overrideMode === "findersFee") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' calls in a favor...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' calls in a favor...</div>';
         } else if (overrideMode === "itemInfo") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' takes a closer look...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' takes a closer look...</div>';
         } else if (overrideMode === "oiWarning") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' feels a hand in their pocket!</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' feels a hand in their pocket!</div>';
         } else if (overrideMode === "arrestAlert") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ', a crime has been reported...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ', a crime has been reported...</div>';
         } else if (overrideMode === "distractAlert") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' spots a chance to help...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' spots a chance to help...</div>';
         } else if (overrideMode === "heatDenied") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' is turned away at the door...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' is turned away at the door...</div>';
         } else if (overrideMode === "offendedDenied") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' has offended Juan...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' has offended Juan...</div>';
         } else if (overrideMode === "tradeIncoming") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' has an offer waiting...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' has an offer waiting...</div>';
         } else if (overrideMode === "tradeSent") {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' is waiting on a reply...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' is waiting on a reply...</div>';
         } else if (overrideMode === "robberyResult" && !robberyResultDismissed) {
             // Deliberately static/generic here - this area only rebuilds on a top-row mode
             // transition, not per cinematic stage, so the actual staged narrative text all lives
             // in the content area below instead, which does fully re-render each stage.
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
         } else if (robberyPending) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
         } else if (pickpocketPending) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
         } else if (graffitiPending) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
         } else if (showFinderPage) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' makes a request...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' makes a request...</div>';
             nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
         } else if (shopEntryPending) {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' walks in to...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' walks in to...</div>';
             nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
         } else if (showShopBrowser) {
             // Same gap as the top-row fix above - showShopBrowser wasn't part of this chain at
             // all, so the status badge (WANTED/CITIZEN/UNDER SURVEILLANCE) kept showing even
             // while the bottom content said Juan's Emporium.
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + ' arrives at...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' arrives at...</div>';
             nameStatusHtml += '<div class="flavor-text">Juan\'s Emporium</div>';
         } else {
-            nameStatusHtml = '<div class="name-row">' + escapeHtml(data.name) + '</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + '</div>';
 
             if (stillJailed) {
                 // Text gets filled in by updateCountdownBadge() below, ticking live every second -
@@ -3026,8 +3026,8 @@
             if (overrideMode === "arrestAlert") {
                 const ov = data.panelOverride || {};
                 html += '<div class="section-title">Crime In Progress</div>';
-                html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>';
-                html += '<button class="panel-urgent-button" id="panel-arrest-button">ARREST</button>';
+                html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + (ov.crimeType === "turf" ? ' is muscling in on your turf! Run them off before they get away.</div>' : ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>');
+                html += '<button class="panel-urgent-button" id="panel-arrest-button">' + (ov.crimeType === "turf" ? "RUN 'EM OFF!" : "ARREST") + '</button>';
             } else {
                 html += '<div class="items-text">On duty and watching the scene. You\'ll get first shot at any arrest while you\'re in view.</div>';
                 if (featureOn(data, "macSearch")) {
@@ -3043,8 +3043,8 @@
             if (overrideMode === "arrestAlert") {
                 const ov = data.panelOverride || {};
                 html += '<div class="section-title">Crime In Progress</div>';
-                html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>';
-                html += '<button class="panel-urgent-button" id="panel-arrest-button">ARREST</button>';
+                html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + (ov.crimeType === "turf" ? ' is muscling in on your turf! Run them off before they get away.</div>' : ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>');
+                html += '<button class="panel-urgent-button" id="panel-arrest-button">' + (ov.crimeType === "turf" ? "RUN 'EM OFF!" : "ARREST") + '</button>';
             } else {
                 html += '<div class="items-text">Watching the scene from elsewhere. If the Judge on the case hasn\'t made the arrest within the first 10 seconds, you\'ll get your own shot at it.</div>';
                 if (featureOn(data, "macSearch")) {
@@ -3158,8 +3158,8 @@
         } else if (overrideMode === "arrestAlert") {
             const ov = data.panelOverride || {};
             html += '<div class="section-title">Crime In Progress</div>';
-            html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>';
-            html += '<button class="panel-urgent-button" id="panel-arrest-button">ARREST</button>';
+            html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + (ov.crimeType === "turf" ? ' is muscling in on your turf! Run them off before they get away.</div>' : ' has been spotted mid-' + escapeHtml(ov.crimeType || "crime") + '. Move fast if you want to make the arrest.</div>');
+            html += '<button class="panel-urgent-button" id="panel-arrest-button">' + (ov.crimeType === "turf" ? "RUN 'EM OFF!" : "ARREST") + '</button>';
         } else if (overrideMode === "distractAlert") {
             const ov = data.panelOverride || {};
             html += '<div class="section-title">Judges Closing In</div>';
@@ -4910,7 +4910,10 @@
         return humanize(fullKey);
     }
 
-    function escapeHtml(str) {
+    // Viewer's own name for display, with (TEST) after it while !testmode is on.
+function nameShown(data) { return escapeHtml(data.name) + (data && data.isTestAccount ? " (TEST)" : ""); }
+
+function escapeHtml(str) {
         const div = document.createElement('div');
         div.textContent = str;
         return div.innerHTML;

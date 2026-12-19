@@ -260,12 +260,15 @@ app.post('/api/push-tip-line', (req, res) => {
     if (!secretOk(providedSecret, PUSH_SECRET)) {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
-    const { active, walkId, perp, durationMs } = req.body || {};
+    const { active, walkId, perp, durationMs, multi } = req.body || {};
     const wid = String(walkId || '').slice(0, 40);
     if (active) {
         const ms = Math.max(0, Math.min(120000, Number(durationMs) || 0));
-        if (wid !== tipLine.walkId) tipLine.claimedBy = null;
-        tipLine = { active: true, walkId: wid, perp: String(perp || '').slice(0, 60), until: Date.now() + ms, claimedBy: tipLine.claimedBy };
+        const sameWalk = wid === tipLine.walkId;
+        // multi (added 2026-12-19): a decoy walker - everyone may call it in (once each), and the
+        // panel can't tell the difference. Streamer.bot cubes them all once the decoy has gone.
+        tipLine = { active: true, walkId: wid, perp: String(perp || '').slice(0, 60), until: Date.now() + ms,
+            claimedBy: sameWalk ? tipLine.claimedBy : null, multi: !!multi, callers: sameWalk && tipLine.callers ? tipLine.callers : new Set() };
     } else if (!wid || wid === tipLine.walkId) {
         tipLine.active = false;
     }
@@ -840,10 +843,18 @@ app.post('/api/queue-action', queueIpLimit, (req, res) => {
         if (!tipLine.active || wid !== tipLine.walkId || Date.now() >= tipLine.until) {
             return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
         }
-        if (tipLine.claimedBy) {
-            return res.status(409).json({ error: 'tip_taken', message: 'Someone beat you to it!' });
+        if (tipLine.multi) {
+            if (!tipLine.callers) tipLine.callers = new Set();
+            if (tipLine.callers.has(identity.userId)) {
+                return res.status(409).json({ error: 'tip_dup', message: "You've already called this one in." });
+            }
+            tipLine.callers.add(identity.userId);
+        } else {
+            if (tipLine.claimedBy) {
+                return res.status(409).json({ error: 'tip_taken', message: 'Someone beat you to it!' });
+            }
+            tipLine.claimedBy = identity.userId;
         }
-        tipLine.claimedBy = identity.userId;
     }
 
     pendingActions.push({
