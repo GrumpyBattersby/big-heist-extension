@@ -625,3 +625,17 @@
 #cb .seg button[aria-pressed="true"] {opacity: 1; font-weight: 700;}
 #cb .seg button[aria-pressed="true"]::before {background: currentColor; box-shadow: inset 0 0 0 2px var(--casing, #000);}
 #cb .seg button:hover {opacity: 1;}
+
+/* =====================================================================
+   PERFORMANCE (2026-12-20)
+   The glow, scanlines and projector floor used to move all the time, so the whole board was
+   repainted about 60 times a second even when nothing changed - fine on a strong graphics card,
+   but it ran a viewer's Mac (Safari) at about 80% CPU. They now stand still. The cheap stepped
+   flicker and jitter, and the occasional scan sweep, still run. The board canvas keeps one glow
+   instead of three.
+   ===================================================================== */
+#cb .canvas-wrap, #cb.market .canvas-wrap { animation: none !important; }
+#cb .canvas-wrap::after { animation: cbFlicker 7s steps(1) infinite; }
+#cb .holo-floor { animation: none !important; }
+#cb #cy canvas { filter: drop-shadow(0 0 3px rgba(120, 250, 255, .55)); }
+#cb.market #cy canvas { filter: drop-shadow(0 0 3px rgba(243, 27, 56, .55)); }
