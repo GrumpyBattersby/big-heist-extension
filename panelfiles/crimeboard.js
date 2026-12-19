@@ -84,7 +84,7 @@
   const FLAGS = [
     { id: 'investigate', label: 'Investigate', stamp: 'INVESTIGATE', bg: '#ffd21f', fg: '#050608', on: 'Under investigation' },
     { id: 'apb',         label: 'APB',         stamp: 'APB',         bg: '#e8322a', fg: '#ffffff', on: 'APB out' },
-    { id: 'cubed',       label: 'Cubed',       stamp: 'ISO-CUBED',   bg: '#a9b8d4', fg: '#050608', on: 'Cubed (arrested)' },
+    { id: 'cubed',       label: 'Cubed',       stamp: 'CUBED',   bg: '#a9b8d4', fg: '#050608', on: 'Cubed (arrested)' },
     { id: 'dead',        label: 'Dead',        stamp: 'DECEASED',    bg: '#050608', fg: '#ff4a3d', on: 'Dead' }
   ];
   const FLAG = Object.fromEntries(FLAGS.map(f => [f.id, f]));
@@ -193,7 +193,7 @@
           <path d="M80 ${top + 54}c-26 0-40 8-44 26l-10 74c-1 8 10 10 13 3l11-52 2 ${270 - top - 132}h20l6-${Math.round((270 - top - 140) * 0.6)} 6 ${Math.round((270 - top - 140) * 0.6)}h20l2-${270 - top - 132} 11 52c3 7 14 5 13-3l-10-74c-4-18-18-26-44-26z"/></g>`;
       }
       b += `<rect x="0" y="270" width="${W}" height="38" fill="${ink}"/>
-        <text x="80" y="294" text-anchor="middle" font-size="13" font-family="monospace" fill="${yellow}">MC1-${10000 + seed % 89999}</text>`;
+        <text x="80" y="294" text-anchor="middle" font-size="13" font-family="monospace" fill="${yellow}">S21-${10000 + seed % 89999}</text>`;
     } else if (type === 'Location') {
       b = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="${yellow}"/></linearGradient></defs>
         <rect width="${W}" height="${H}" fill="url(#g)"/>`;
