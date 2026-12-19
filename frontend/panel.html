@@ -1547,11 +1547,14 @@
     .tipline-timer > div { height: 100%; background: #ffb3ab; width: 100%; }
     .tipline-result { margin-top: 6px; font-size: 13px; }
     /* RADIO BEEPS (added 2026-12-19) - small button, top right, playing Judges only */
+    /* 2026-12-19: moved into the red header bar, on the right; the title shifts left to make room */
+    .header { position: relative; }
+    .header:has(#radio-beeps-button:not([hidden])) { padding: 8px 76px 8px 7px; text-align: left; font-size: 11px; letter-spacing: 0.2px; white-space: nowrap; }
     #radio-beeps-button {
-        position: fixed; top: 6px; right: 6px; z-index: 8000;
-        padding: 3px 8px; border-radius: 4px; border: 1px solid #f5c518; cursor: pointer;
+        position: absolute; top: 50%; right: 6px; transform: translateY(-50%); z-index: 8000;
+        padding: 2px 5px; border-radius: 4px; border: 1px solid #f5c518; cursor: pointer;
         background: rgba(10, 20, 30, 0.85); color: #f5c518;
-        font-family: 'Oswald', 'Segoe UI', Arial, sans-serif; font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+        font-family: 'Oswald', 'Segoe UI', Arial, sans-serif; font-size: 10px; letter-spacing: 0.5px; text-transform: uppercase;
     }
     #radio-beeps-button[hidden] { display: none; }
     #radio-beeps-button:disabled { opacity: 0.5; cursor: default; }
@@ -1563,7 +1566,7 @@
 
 <div class="terminal">
     <div class="hazard-strip"></div>
-    <div class="header">Sector 21 Judges Terminal</div>
+    <div class="header"><span class="header-title">Sector 21 Judges Terminal</span><button id="radio-beeps-button" type="button" hidden title="Call Control">&#128251; Control</button></div>
     <div class="body-content" id="content">
         <div id="status-message">Loading...</div>
     </div>
@@ -1590,7 +1593,7 @@
     <div class="hazard-strip"></div>
 </div>
 
-<button id="radio-beeps-button" type="button" hidden title="Call Control">&#128251; Control</button>
+
 
 
 <!-- The Crime Board (the Judges' or the Perps') draws itself into #cb, over the whole panel, when its button is clicked. -->
