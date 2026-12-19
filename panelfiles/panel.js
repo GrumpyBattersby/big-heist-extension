@@ -2913,7 +2913,7 @@
         } else if (overrideMode === "arrestAlert") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ', a crime has been reported...</div>';
         } else if (overrideMode === "distractAlert") {
-            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' spots a chance to help...</div>';
+            nameStatusHtml = '<div class="name-row">' + nameShown(data) + ((data.panelOverride && data.panelOverride.runOff) ? ' spots trouble on the patch...' : ' spots a chance to help...') + '</div>';
         } else if (overrideMode === "heatDenied") {
             nameStatusHtml = '<div class="name-row">' + nameShown(data) + ' is turned away at the door...</div>';
         } else if (overrideMode === "offendedDenied") {
@@ -3161,9 +3161,16 @@
             html += '<button class="panel-urgent-button" id="panel-arrest-button">' + (ov.crimeType === "turf" ? "RUN 'EM OFF!" : "ARREST") + '</button>';
         } else if (overrideMode === "distractAlert") {
             const ov = data.panelOverride || {};
+            if (ov.runOff) {
+                // RUN THEM OFF (2026-12-20): a watching perp beats the Judges to chasing a crook off
+                html += '<div class="section-title">Crime On Your Patch</div>';
+                html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + ' is mid-' + escapeHtml(ov.crimeType || "crime") + '. Run them off before the Judges get there!</div>';
+                html += '<button class="panel-urgent-button" id="panel-distract-button">RUN \'EM OFF!</button>';
+            } else {
             html += '<div class="section-title">Judges Closing In</div>';
             html += '<div class="items-text">' + escapeHtml(ov.perpName || "Someone") + ' is about to get nabbed. Create a diversion?</div>';
             html += '<button class="panel-urgent-button" id="panel-distract-button">DISTRACT</button>';
+            }
         } else if (overrideMode === "heatDenied") {
             const heatSource = (data.panelOverride && data.panelOverride.heatSource) || "personal";
             html += '<div class="section-title">Turned Away</div>';
