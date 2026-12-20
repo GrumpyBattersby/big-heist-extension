@@ -9,6 +9,8 @@
   next to the panel files:
       https://grumpybattersby.github.io/big-heist-extension/panelfiles/crimeboard-obs.html?key=YOUR_OBS_KEY
   Add &transparent=1 to drop the city background and overlay it on another scene.
+  Add &board=perps for the Perps' Crime Board (same key). Add &move=1 to let you pan and zoom it yourself
+  (in OBS: right-click the source > Interact). Cards still can't be dragged here - only in the GM board.
   The key is CRIMEBOARD_OBS_KEY from Render. Keep the URL private - it's in OBS only, never the panel.
   What it zooms to is set by the GM ("Show on stream" in the board) or Streamer.bot
   (Crime Board - Show On Stream).
@@ -24,6 +26,8 @@
     window.CRIMEBOARD_OBS = {
       backendUrl: q.get('backend') || 'https://big-heist-backend.onrender.com',
       key: q.get('key') || '',
+      board: /^(perps?|market|blockmarket)$/i.test(q.get('board') || '') ? 'market' : 'crime',
+      interactive: q.get('move') === '1',
       clear: q.get('transparent') === '1'
     };
   })();
