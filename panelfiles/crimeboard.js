@@ -1439,7 +1439,9 @@
       if (arrowMode) return pickForArrow(n.id());
       select({ kind: 'item', id: n.id() });
     });
-    cy.on('tap', 'edge', e => { if (arrowMode) return; if (e.target.data('same')) return flyTo(e.target.target().id()); select({ kind: 'link', id: e.target.id() }); });
+    // OBS views: clicking a line does nothing (it used to fly to the other copy of a card, which
+    // made the stream jump if you clicked a line while holding to zoom) - 2026-12-21
+    cy.on('tap', 'edge', e => { if (OBS || arrowMode) return; if (e.target.data('same')) return flyTo(e.target.target().id()); select({ kind: 'link', id: e.target.id() }); });
     cy.on('tap', e => { if (e.target === cy) { if (arrowMode) return; select(null); } });
     cy.on('grab', 'node', () => { dragging = true; });
     cy.on('free', 'node', () => { dragging = false; });
@@ -1818,7 +1820,7 @@
     if (holdZoomHooked || !cy) return;
     holdZoomHooked = true;
     const el = cy.container();
-    const RATE = 1.8, DELAY = 220, SLOP = 6, MAXMS = 4000;   // x1.8 per second
+    const RATE = 2.5, DELAY = 220, SLOP = 6, MAXMS = 4000;   // x2.5 per second
     let dir = 0, startX = 0, startY = 0, curX = 0, curY = 0, startT = 0, lastT = 0, zooming = false, raf = 0, armed = false;
     const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const stop = () => { armed = false; zooming = false; dir = 0; if (raf) cancelAnimationFrame(raf); raf = 0; };
