@@ -629,6 +629,7 @@
 
   function renderAll() {
     if (!isOpen || !loaded) return;
+    if (OBS && OBS.interactive) { fillObsPicker(); holdZoomHook(); }
     renderMe();
     if (mode === 'panel') {
       if (busyIn($('pBody'))) { renderPending = true; return; }
@@ -1767,6 +1768,94 @@
     cap.textContent = f.kind === 'all' ? 'Live case files · whole board' : f.label;
     cap.hidden = false;
     cap.classList.remove('flash'); void cap.offsetWidth; cap.classList.add('flash');
+  }
+
+  // ---------- OBS: jump-to picker (added 2026-12-21) ----------
+  // Only on the movable OBS view (&move=1), i.e. the one you steer from its Source Dock. It sits
+  // top-left and stays invisible until the mouse is over it, so viewers don't see it unless you're
+  // using it. Picking a case or card zooms there exactly like the GM's "Show on stream".
+  let obsPickSig = '';
+  function fillObsPicker() {
+    let wrap = document.getElementById('obsPick');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'obsPick';
+      wrap.innerHTML = '<select aria-label="Jump to"></select>';
+      document.getElementById('cb').appendChild(wrap);
+      wrap.querySelector('select').addEventListener('change', e => {
+        const v = e.target.value; e.target.value = '';
+        if (!v) return;
+        if (v === 'all') return obsFocus({ kind: 'all', label: 'Whole board' });
+        const [kind, id] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
+        if (kind === 'case') { const c = (state.cases || []).find(x => x.id === id); obsFocus({ kind, id, label: c ? c.name : '' }); }
+        else { const i = (state.items || []).find(x => x.id === id); obsFocus({ kind: 'card', id, label: i ? i.name : '' }); }
+      });
+    }
+    const cases = (state.cases || []).slice().sort((x, y) => x.name.localeCompare(y.name));
+    const items = (state.items || []).slice().sort((x, y) => x.name.localeCompare(y.name));
+    const sig = JSON.stringify([cases.map(c => [c.id, c.name]), items.map(i => [i.id, i.name, i.type, i.caseId])]);
+    if (sig === obsPickSig) return;
+    obsPickSig = sig;
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const caseName = id => { const c = cases.find(x => x.id === id); return c ? c.name : ''; };
+    let html = '<option value="">Jump to...</option><option value="all">Whole board</option>';
+    if (cases.length) html += '<optgroup label="Case files">' + cases.map(c => `<option value="case:${esc(c.id)}">${esc(c.name)}</option>`).join('') + '</optgroup>';
+    Object.keys(TYPES).forEach(t => {
+      const list = items.filter(i => typeOf(i.type) === t);
+      if (list.length) html += `<optgroup label="${esc(t === 'Person' ? 'People' : t === 'Location' ? 'Places' : t)}">` +
+        list.map(i => `<option value="card:${esc(i.id)}">${esc(i.name)}${caseName(i.caseId) ? ' - ' + esc(caseName(i.caseId)) : ''}</option>`).join('') + '</optgroup>';
+    });
+    wrap.querySelector('select').innerHTML = html;
+  }
+
+  // ---------- OBS: press-and-hold zoom (added 2026-12-21, made sturdier the same day) ----------
+  // Movable OBS view only. Hold the left mouse button still on the board and it zooms in smoothly
+  // towards the cursor while you hold it; hold the right button to zoom out. Drag straight away to
+  // pan as usual. Inside an OBS Source Dock the button-up doesn't always arrive, so it also stops
+  // as soon as any mouse report says no button is down, and never runs longer than 4 seconds.
+  let holdZoomHooked = false;
+  function holdZoomHook() {
+    if (holdZoomHooked || !cy) return;
+    holdZoomHooked = true;
+    const el = cy.container();
+    const RATE = 1.35, DELAY = 220, SLOP = 6, MAXMS = 4000;   // x1.35 per second
+    let dir = 0, startX = 0, startY = 0, curX = 0, curY = 0, startT = 0, lastT = 0, zooming = false, raf = 0, armed = false;
+    const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const stop = () => { armed = false; zooming = false; dir = 0; if (raf) cancelAnimationFrame(raf); raf = 0; };
+    const tick = () => {
+      if (!armed) return;
+      const t = performance.now();
+      if (t - startT > MAXMS) return stop();
+      if (!zooming && t - startT >= DELAY) { zooming = true; lastT = t; cy.stop(); }
+      if (zooming) {
+        const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
+        const level = Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * Math.pow(RATE, dir * dt)));
+        cy.zoom({ level, renderedPosition: { x: curX, y: curY } });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    el.addEventListener('mousedown', e => {
+      if (e.button !== 0 && e.button !== 2) return;
+      if (e.target.closest && e.target.closest('#obsPick')) return;
+      if (raf) cancelAnimationFrame(raf);
+      dir = e.button === 0 ? 1 : -1;
+      [startX, startY] = local(e); curX = startX; curY = startY;
+      armed = true; zooming = false; startT = performance.now();
+      raf = requestAnimationFrame(tick);
+    }, true);
+    const move = e => {
+      if (!armed) return;
+      if (e.buttons === 0) return stop();
+      [curX, curY] = local(e);
+      if (!zooming && Math.hypot(curX - startX, curY - startY) > SLOP) stop();   // it's a drag: pan instead
+    };
+    ['mousemove', 'pointermove'].forEach(t => window.addEventListener(t, move, true));
+    ['mouseup', 'pointerup', 'pointercancel', 'wheel'].forEach(t => {
+      window.addEventListener(t, stop, true); document.addEventListener(t, stop, true);
+    });
+    window.addEventListener('blur', stop);
+    el.addEventListener('mouseleave', stop);
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
 
   // ---------- hook-up ----------

@@ -639,3 +639,10 @@
 #cb .holo-floor { animation: none !important; }
 #cb #cy canvas { filter: drop-shadow(0 0 3px rgba(120, 250, 255, .55)); }
 #cb.market #cy canvas { filter: drop-shadow(0 0 3px rgba(243, 27, 56, .55)); }
+
+/* OBS jump-to picker (added 2026-12-21): only on the movable OBS view; hidden until the mouse is over it */
+#cb #obsPick { position: absolute; top: 10px; left: 10px; z-index: 20; opacity: 0; transition: opacity .2s; padding: 6px; }
+#cb #obsPick:hover, #cb #obsPick:focus-within { opacity: 1; }
+#cb #obsPick select { font: 600 16px/1.2 "Barlow Semi Condensed", sans-serif; color: #e6fbff; background: rgba(2, 14, 34, .92);
+  border: 1px solid rgba(102, 251, 253, .7); border-radius: 4px; padding: 6px 10px; max-width: 420px; }
+#cb.market #obsPick select { color: #fee9ec; background: rgba(30, 4, 8, .92); border-color: rgba(239, 16, 46, .75); }
