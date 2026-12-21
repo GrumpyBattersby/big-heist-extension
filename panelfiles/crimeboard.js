@@ -1818,7 +1818,7 @@
     if (holdZoomHooked || !cy) return;
     holdZoomHooked = true;
     const el = cy.container();
-    const RATE = 1.35, DELAY = 220, SLOP = 6, MAXMS = 4000;   // x1.35 per second
+    const RATE = 1.8, DELAY = 220, SLOP = 6, MAXMS = 4000;   // x1.8 per second
     let dir = 0, startX = 0, startY = 0, curX = 0, curY = 0, startT = 0, lastT = 0, zooming = false, raf = 0, armed = false;
     const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const stop = () => { armed = false; zooming = false; dir = 0; if (raf) cancelAnimationFrame(raf); raf = 0; };
