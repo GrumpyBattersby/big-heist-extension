@@ -643,6 +643,18 @@
 /* OBS jump-to picker (added 2026-12-21): only on the movable OBS view; hidden until the mouse is over it */
 #cb #obsPick { position: absolute; top: 10px; left: 10px; z-index: 20; opacity: 0; transition: opacity .2s; padding: 6px; }
 #cb #obsPick:hover, #cb #obsPick:focus-within { opacity: 1; }
-#cb #obsPick select { font: 600 16px/1.2 "Barlow Semi Condensed", sans-serif; color: #e6fbff; background: rgba(2, 14, 34, .92);
-  border: 1px solid rgba(102, 251, 253, .7); border-radius: 4px; padding: 6px 10px; max-width: 420px; }
-#cb.market #obsPick select { color: #fee9ec; background: rgba(30, 4, 8, .92); border-color: rgba(239, 16, 46, .75); }
+#cb #obsPick.open { opacity: 1; }
+#cb #obsPick .opBtn { font: 600 16px/1.2 "Barlow Semi Condensed", sans-serif; color: #e6fbff; background: rgba(2, 14, 34, .92);
+  border: 1px solid rgba(102, 251, 253, .7); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+#cb #obsPick .opList { margin-top: 4px; max-height: 60vh; width: 360px; overflow-y: auto; background: rgba(2, 14, 34, .95);
+  border: 1px solid rgba(102, 251, 253, .7); border-radius: 4px; padding: 4px 0; }
+#cb #obsPick .opList[hidden] { display: none; }
+#cb #obsPick .opHead { font: 600 12px/1.2 "Share Tech Mono", monospace; letter-spacing: .08em; text-transform: uppercase;
+  color: rgba(102, 251, 253, .75); padding: 8px 12px 4px; }
+#cb #obsPick .opItem { font: 500 16px/1.25 "Barlow Semi Condensed", sans-serif; color: #e6fbff; padding: 5px 12px; cursor: pointer; }
+#cb #obsPick .opItem span { opacity: .6; }
+#cb #obsPick .opItem:hover { background: rgba(102, 251, 253, .22); }
+#cb.market #obsPick .opBtn, #cb.market #obsPick .opList { color: #fee9ec; background: rgba(30, 4, 8, .94); border-color: rgba(239, 16, 46, .75); }
+#cb.market #obsPick .opItem { color: #fee9ec; }
+#cb.market #obsPick .opHead { color: rgba(243, 27, 56, .85); }
+#cb.market #obsPick .opItem:hover { background: rgba(239, 16, 46, .25); }

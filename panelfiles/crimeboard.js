@@ -1776,22 +1776,31 @@
   // Only on the movable OBS view (&move=1), i.e. the one you steer from its Source Dock. It sits
   // top-left and stays invisible until the mouse is over it, so viewers don't see it unless you're
   // using it. Picking a case or card zooms there exactly like the GM's "Show on stream".
+  // OBS jump-to picker. A plain <select> can't open its list inside an OBS browser source / Source
+  // Dock (the popup never shows), so this is a home-made list: click "Jump to" to open it, click a
+  // name to fly there. (2026-12-21)
   let obsPickSig = '';
   function fillObsPicker() {
     let wrap = document.getElementById('obsPick');
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'obsPick';
-      wrap.innerHTML = '<select aria-label="Jump to"></select>';
+      wrap.innerHTML = '<button type="button" class="opBtn">Jump to &#9662;</button><div class="opList" hidden></div>';
       document.getElementById('cb').appendChild(wrap);
-      wrap.querySelector('select').addEventListener('change', e => {
-        const v = e.target.value; e.target.value = '';
-        if (!v) return;
+      const btn = wrap.querySelector('.opBtn'), list = wrap.querySelector('.opList');
+      const close = () => { list.hidden = true; wrap.classList.remove('open'); };
+      ['mousedown', 'pointerdown', 'wheel', 'contextmenu'].forEach(ev => wrap.addEventListener(ev, e => e.stopPropagation()));
+      btn.addEventListener('click', e => { e.preventDefault(); list.hidden = !list.hidden; wrap.classList.toggle('open', !list.hidden); });
+      list.addEventListener('click', e => {
+        const b = e.target.closest('[data-v]'); if (!b) return;
+        const v = b.getAttribute('data-v'); close();
         if (v === 'all') return obsFocus({ kind: 'all', label: 'Whole board' });
         const [kind, id] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
         if (kind === 'case') { const c = (state.cases || []).find(x => x.id === id); obsFocus({ kind, id, label: c ? c.name : '' }); }
         else { const i = (state.items || []).find(x => x.id === id); obsFocus({ kind: 'card', id, label: i ? i.name : '' }); }
       });
+      wrap.addEventListener('mouseleave', () => { wrap._t = setTimeout(close, 600); });
+      wrap.addEventListener('mouseenter', () => clearTimeout(wrap._t));
     }
     const cases = (state.cases || []).slice().sort((x, y) => x.name.localeCompare(y.name));
     const items = (state.items || []).slice().sort((x, y) => x.name.localeCompare(y.name));
@@ -1800,14 +1809,14 @@
     obsPickSig = sig;
     const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const caseName = id => { const c = cases.find(x => x.id === id); return c ? c.name : ''; };
-    let html = '<option value="">Jump to...</option><option value="all">Whole board</option>';
-    if (cases.length) html += '<optgroup label="Case files">' + cases.map(c => `<option value="case:${esc(c.id)}">${esc(c.name)}</option>`).join('') + '</optgroup>';
+    let html = '<div class="opItem" data-v="all">Whole board</div>';
+    if (cases.length) html += '<div class="opHead">Case files</div>' + cases.map(c => `<div class="opItem" data-v="case:${esc(c.id)}">${esc(c.name)}</div>`).join('');
     Object.keys(TYPES).forEach(t => {
       const list = items.filter(i => typeOf(i.type) === t);
-      if (list.length) html += `<optgroup label="${esc(t === 'Person' ? 'People' : t === 'Location' ? 'Places' : t)}">` +
-        list.map(i => `<option value="card:${esc(i.id)}">${esc(i.name)}${caseName(i.caseId) ? ' - ' + esc(caseName(i.caseId)) : ''}</option>`).join('') + '</optgroup>';
+      if (list.length) html += `<div class="opHead">${esc(t === 'Person' ? 'People' : t === 'Location' ? 'Places' : t)}</div>` +
+        list.map(i => `<div class="opItem" data-v="card:${esc(i.id)}">${esc(i.name)}${caseName(i.caseId) ? ' <span>- ' + esc(caseName(i.caseId)) + '</span>' : ''}</div>`).join('');
     });
-    wrap.querySelector('select').innerHTML = html;
+    wrap.querySelector('.opList').innerHTML = html;
   }
 
   // ---------- OBS: press-and-hold zoom (added 2026-12-21, made sturdier the same day) ----------
