@@ -309,8 +309,8 @@ const DOBIN_MAX_DELAY_MS = 15000;
 // usually a little further along than the server thinks. Accept a click if it lands on the perp's
 // body at any moment from DOBIN_EARLY_MS before to DOBIN_LATE_MS after the viewer's walk time.
 // (Tuned 2026-12-26: 600 ms either side was too forgiving, 250 either side missed real hits.)
-const DOBIN_EARLY_MS = 1200;   // live tests 2026-12-26: clicks right on the perp matched -500 and -650 ms (viewer further behind than Twitch reports)
-const DOBIN_LATE_MS = 300;
+const DOBIN_EARLY_MS = 1100;   // live tests 2026-12-26: clicks ON the perp matched -500, -650, -650 ms;
+const DOBIN_LATE_MS = -400;    // a click a body-width IN FRONT matched -250 - so the window is -1100 to -400
 const DOBIN_PAD_PX = 15;           // and allow this many pixels round their body
 const DOBIN_SEARCH_MS = 3000;      // for the broadcaster's calibration read-out only
 
