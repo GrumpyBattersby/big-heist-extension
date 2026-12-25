@@ -304,8 +304,15 @@ app.get('/api/tip-line', viewerReadLimit, (req, res) => {
 let perpTracks = {};
 try { perpTracks = require('./perp-tracks.json'); } catch (e) { console.warn('Dob-in: perp-tracks.json not found - dob-in disabled'); }
 const DOBIN_MAX_DELAY_MS = 15000;
-const DOBIN_TIME_SLACK_MS = 250;   // check the perp's position this far either side of the click (was 600 - too forgiving, tightened 2026-12-26)
-const DOBIN_PAD_PX = 15;           // and allow this many pixels round their body (was 35)
+// The server's walk clock starts when Streamer.bot's push ARRIVES, a moment after the perp really
+// set off, and Twitch's stream-delay figure for each viewer is only approximate - so the perp is
+// usually a little further along than the server thinks. Accept a click if it lands on the perp's
+// body at any moment from DOBIN_EARLY_MS before to DOBIN_LATE_MS after the viewer's walk time.
+// (Tuned 2026-12-26: 600 ms either side was too forgiving, 250 either side missed real hits.)
+const DOBIN_EARLY_MS = 300;
+const DOBIN_LATE_MS = 1100;
+const DOBIN_PAD_PX = 15;           // and allow this many pixels round their body
+const DOBIN_SEARCH_MS = 3000;      // for the broadcaster's calibration read-out only
 
 function perpBoxAt(perpName, tMs) {
     const st = perpTracks.stage, tr = perpTracks[perpName];
@@ -326,12 +333,21 @@ function perpBoxAt(perpName, tMs) {
     return { l: x - b[2] * sw, r: x - b[0] * sw, t: top, b: bottom };
 }
 
-function dobInHit(perpName, vt, px, py) {
-    for (let t = vt - DOBIN_TIME_SLACK_MS; t <= vt + DOBIN_TIME_SLACK_MS; t += 50) {
-        const bx = perpBoxAt(perpName, t);
-        if (bx && px >= bx.l - DOBIN_PAD_PX && px <= bx.r + DOBIN_PAD_PX && py >= bx.t - DOBIN_PAD_PX && py <= bx.b + DOBIN_PAD_PX) return true;
+// Returns the time offset (ms, nearest to 0) at which the click lands on the perp, searching
+// +/- DOBIN_SEARCH_MS, or null if it never does. A hit is an offset inside -EARLY..+LATE.
+function dobInOffset(perpName, vt, px, py) {
+    let best = null;
+    for (let d = -DOBIN_SEARCH_MS; d <= DOBIN_SEARCH_MS; d += 25) {
+        const bx = perpBoxAt(perpName, vt + d);
+        if (bx && px >= bx.l - DOBIN_PAD_PX && px <= bx.r + DOBIN_PAD_PX && py >= bx.t - DOBIN_PAD_PX && py <= bx.b + DOBIN_PAD_PX) {
+            if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+        }
     }
-    return false;
+    return best;
+}
+function dobInHit(perpName, vt, px, py) {
+    const off = dobInOffset(perpName, vt, px, py);
+    return { hit: off !== null && off >= -DOBIN_EARLY_MS && off <= DOBIN_LATE_MS, offsetMs: off };
 }
 
 function dobInWindowOpen() {
@@ -426,14 +442,16 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
     }
     tipLine.guessed.add(identity.userId);
 
-    const hit = dobInHit(tipLine.perp, nvt, nx * (perpTracks.stage ? perpTracks.stage.canvasW : 1920), ny * (perpTracks.stage ? perpTracks.stage.canvasH : 1080));
+    const check = dobInHit(tipLine.perp, nvt, nx * (perpTracks.stage ? perpTracks.stage.canvasW : 1920), ny * (perpTracks.stage ? perpTracks.stage.canvasH : 1080));
+    const hit = check.hit;
+    console.log('Dob-in: ' + (hit ? 'HIT' : 'miss') + ' ' + tipLine.perp + ' vt=' + nvt + ' offset=' + check.offsetMs);
     if (!hit) {
         // Wrong person dobbed in - Streamer.bot (Tip Line - Dob In Miss) cubes them for wasting Judges' time.
         if (pendingActions.length < MAX_PENDING_ACTIONS) {
             pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'dobInMiss',
                 payload: { walkId: tipLine.walkId }, queuedAt: new Date().toISOString() });
         }
-        return res.json({ hit: false, message: "That's not them! Cubed for wasting Judges' time." });
+        return res.json({ hit: false, offsetMs: check.offsetMs, message: "That's not them! Cubed for wasting Judges' time." });
     }
 
     // A hit counts as a tip-line call - same rules as POST /api/queue-action tipLineCall.
@@ -449,7 +467,7 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
     }
     pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'tipLineCall',
         payload: { walkId: tipLine.walkId, via: 'dobIn' }, queuedAt: new Date().toISOString() });
-    res.json({ hit: true, message: 'Got them! The Judges are on their way.' });
+    res.json({ hit: true, offsetMs: check.offsetMs, message: 'Got them! The Judges are on their way.' });
 });
 
 // ============================

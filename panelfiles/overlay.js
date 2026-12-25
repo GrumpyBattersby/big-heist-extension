@@ -67,11 +67,14 @@
         let role = "";
         try { role = Twitch.ext.viewer.role; } catch (err) { role = ""; }
         if (role !== "broadcaster") { statusEl.style.display = "none"; return; }
-        statusEl.textContent = STATUS_TEXT[me] || ("Dob-in overlay: " + (me || "can't reach the server"));
+        statusEl.textContent = (STATUS_TEXT[me] || ("Dob-in overlay: " + (me || "can't reach the server")))
+            + (lastOffset !== "" ? "  |  last click timing: " + lastOffset + (typeof lastOffset === "number" ? " ms" : "") : "")
+            + "  |  delay " + Math.round(latencyMs) + " ms";
         statusEl.style.display = "block";
         statusEl.style.background = me === "ok" ? "rgba(0,120,40,.7)" : "rgba(160,0,20,.8)";
     }
 
+    let lastOffset = "";
     let askedForId = false;
     function poll() {
         const sent = Date.now();
@@ -141,6 +144,7 @@
                 try { Twitch.ext.actions.requestIdShare(); } catch (err) { /* not available */ }
                 return;
             }
+            lastOffset = (typeof b.offsetMs === "number") ? b.offsetMs : (b.offsetMs === null ? "never on them" : "");
             if (b.hit) {
                 marker.className = "hit";
                 say(b.error ? b.message : "Got them! Good work, citizen.", b.error ? null : "The Judges are on their way - watch the ticker.", 5000);
