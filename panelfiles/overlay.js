@@ -1,6 +1,6 @@
 // DOB-IN video overlay (added 2026-12-25) - goes in panel.zip alongside overlay.html.
-// While a perp walks across Crime Corner, viewers with the overlay get a DOB THEM IN button.
-// Press it, a Judge asks where they are, and the viewer clicks on the perp on the video.
+// While a perp walks across Crime Corner, a viewer presses CALL THE TIP LINE in the panel; if they
+// have this overlay, a Judge asks where they are, and the viewer clicks on the perp on the video.
 // The backend (POST /api/dob-in) checks the click against where that perp really was at that
 // moment of the walk, then treats a hit exactly like a tip-line call. One guess per viewer per walk.
 // The viewer's stream runs a few seconds behind the real thing, so everything here works on
@@ -65,24 +65,34 @@
 
     function stopAiming() { aiming = false; aim.style.display = "none"; }
 
-    // redraw a few times a second: show the button only while the perp is on THIS viewer's screen
-    setInterval(function () {
-        const show = perpOnMyScreen() && guessedWalkId !== state.walkId && !busy;
-        if (aiming && !perpOnMyScreen()) {
-            stopAiming();
-            say("Too slow, citizen - they've gone!", null, 3000);
-        }
-        btn.style.display = show && !aiming ? "block" : "none";
-        if (show) bar.style.width = Math.max(0, 100 - viewerWalkTime() / walkLength() * 100) + "%";
-    }, 150);
+    // The panel's CALL THE TIP LINE button starts a dob-in (added 2026-12-25 at the streamer's
+    // request - one button, not two). The panel and this overlay talk over a BroadcastChannel:
+    // this overlay says "overlay-here" every second so the panel knows to hand over; the panel
+    // sends "arm" when pressed; we send back "result" or "cancel" for the panel to show.
+    let chan = null;
+    try { chan = new BroadcastChannel("bigheist-dobin"); } catch (err) { chan = null; }
+    function tell(msg) { try { if (chan) chan.postMessage(msg); } catch (err) { } }
+    setInterval(function () { tell({ type: "overlay-here" }); }, 1000);
+    tell({ type: "overlay-here" });
 
-    btn.addEventListener("click", function () {
+    function arm(walkId) {
         if (!authToken) { say("Hang on, citizen...", "Still connecting to the tip line.", 2500); return; }
+        if (!state.active || walkId !== state.walkId || guessedWalkId === walkId) return;
         aiming = true;
         aim.style.display = "block";
-        btn.style.display = "none";
         say("Thank you, citizen! Where are they?", "Click on them before they get away.", 0);
-    });
+    }
+    if (chan) chan.onmessage = function (ev) { const m = ev.data || {}; if (m.type === "arm") arm(m.walkId); };
+
+    // a few times a second: give up aiming once the perp has walked off THIS viewer's screen
+    setInterval(function () {
+        btn.style.display = "none";
+        if (aiming && state.startedAt && viewerWalkTime() > walkLength()) {
+            stopAiming();
+            say("Too slow, citizen - they've gone!", null, 3000);
+            tell({ type: "cancel", walkId: state.walkId, message: "Too slow - they've gone!" });
+        }
+    }, 150);
 
     // The video fills the overlay, letterboxed to 16:9 if the player is a different shape.
     function videoRect() {
@@ -118,6 +128,7 @@
                 try { Twitch.ext.actions.requestIdShare(); } catch (err) { /* not available */ }
                 return;
             }
+            tell({ type: "result", walkId: guessedWalkId, hit: !!b.hit && !b.error, message: b.message || "" });
             if (b.hit) {
                 marker.className = "hit";
                 say(b.error ? b.message : "Got them! Good work, citizen.", b.error ? null : "The Judges are on their way - watch the ticker.", 5000);

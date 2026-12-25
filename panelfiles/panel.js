@@ -396,9 +396,47 @@
         const bar = tipLineEl("tipline-timer-bar");
         if (bar && tipLineEndsAt) bar.style.width = Math.max(0, Math.min(100, (tipLineEndsAt - Date.now()) / tipLineTotalMs * 100)) + "%";
     }, 200);
+    // DOB-IN link (added 2026-12-25): if the Big Heist video overlay is running in this browser it
+    // says so on this channel every second. Then CALL THE TIP LINE doesn't phone in straight away -
+    // it hands over to the overlay, where a Judge asks "where are they?" and the viewer has to click
+    // the perp on the stream (wrong one = cubed for wasting Judges' time). No overlay (phones,
+    // pop-out panel) = the old one-press call, unchanged.
+    let dobInOverlaySeenAt = 0;
+    let dobInChannel = null;
+    try {
+        dobInChannel = new BroadcastChannel("bigheist-dobin");
+        dobInChannel.onmessage = function (ev) {
+            const m = ev.data || {};
+            if (m.type === "overlay-here") dobInOverlaySeenAt = Date.now();
+            if (m.type === "result" && m.walkId === tipLineWalkId) {
+                const res = tipLineEl("tipline-result");
+                const b = tipLineEl("tipline-button");
+                if (res) res.textContent = m.message || "";
+                if (b) b.textContent = m.hit ? "Tip received!" : "Line dead";
+                if (m.hit) { tipLineHotUntil = Date.now() + 40000; setTimeout(fetchMyData, 2500); }
+            }
+            if (m.type === "cancel" && m.walkId === tipLineWalkId) {
+                const b = tipLineEl("tipline-button");
+                const res = tipLineEl("tipline-result");
+                if (res) res.textContent = m.message || "Too slow - they've gone!";
+                if (b) b.textContent = "Too late";
+            }
+        };
+    } catch (err) { dobInChannel = null; }
+    function dobInOverlayAlive() { return dobInChannel && Date.now() - dobInOverlaySeenAt < 3500; }
+
     document.addEventListener("click", function (e) {
         const btn = e.target && e.target.closest ? e.target.closest("#tipline-button") : null;
         if (!btn || btn.disabled) return;
+        if (dobInOverlayAlive()) {
+            btn.disabled = true;
+            btn.textContent = "Where are they?";
+            tipLineCalledWalkId = tipLineWalkId;
+            const r0 = tipLineEl("tipline-result");
+            if (r0) r0.textContent = "Thank you, citizen! Now click on them on the stream before they get away.";
+            dobInChannel.postMessage({ type: "arm", walkId: tipLineWalkId });
+            return;
+        }
         btn.disabled = true;
         btn.textContent = "Calling...";
         const walkId = tipLineWalkId;
