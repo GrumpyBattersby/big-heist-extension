@@ -304,8 +304,8 @@ app.get('/api/tip-line', viewerReadLimit, (req, res) => {
 let perpTracks = {};
 try { perpTracks = require('./perp-tracks.json'); } catch (e) { console.warn('Dob-in: perp-tracks.json not found - dob-in disabled'); }
 const DOBIN_MAX_DELAY_MS = 15000;
-const DOBIN_TIME_SLACK_MS = 600;   // check the perp's position this far either side of the click
-const DOBIN_PAD_PX = 35;           // and allow this many pixels round their body
+const DOBIN_TIME_SLACK_MS = 250;   // check the perp's position this far either side of the click (was 600 - too forgiving, tightened 2026-12-26)
+const DOBIN_PAD_PX = 15;           // and allow this many pixels round their body (was 35)
 
 function perpBoxAt(perpName, tMs) {
     const st = perpTracks.stage, tr = perpTracks[perpName];
