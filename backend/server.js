@@ -268,7 +268,10 @@ app.post('/api/push-tip-line', (req, res) => {
         // multi (added 2026-12-19): a decoy walker - everyone may call it in (once each), and the
         // panel can't tell the difference. Streamer.bot cubes them all once the decoy has gone.
         tipLine = { active: true, walkId: wid, perp: String(perp || '').slice(0, 60), until: Date.now() + ms,
-            claimedBy: sameWalk ? tipLine.claimedBy : null, multi: !!multi, callers: sameWalk && tipLine.callers ? tipLine.callers : new Set() };
+            claimedBy: sameWalk ? tipLine.claimedBy : null, multi: !!multi, callers: sameWalk && tipLine.callers ? tipLine.callers : new Set(),
+            // DOB-IN (added 2026-12-25): when this walk started, on the server's clock, and who has already had their one guess
+            startedAt: sameWalk && tipLine.startedAt ? tipLine.startedAt : Date.now(),
+            guessed: sameWalk && tipLine.guessed ? tipLine.guessed : new Set() };
     } else if (!wid || wid === tipLine.walkId) {
         tipLine.active = false;
     }
@@ -283,6 +286,127 @@ app.get('/api/tip-line', viewerReadLimit, (req, res) => {
     res.set('Cache-Control', 'no-store');
     const open = tipLineOpen();
     res.json({ active: open, walkId: open ? tipLine.walkId : '', remainingMs: open ? tipLine.until - Date.now() : 0 });
+});
+
+// ============================
+// DOB-IN (added 2026-12-25) - the click-on-stream version of the tip line, for viewers who have the
+// Big Heist video overlay. While a perp walks across Crime Corner the overlay shows a DOB IN button;
+// the viewer presses it, a Judge asks "where are they?", and the viewer clicks on the perp on the
+// video. The click is checked HERE against where that perp really was at that moment of the walk
+// (perp-tracks.json: each walk clip's body box 10 times a second, plus where OBS moves the clip -
+// see the MS Perp Walk filters and the PERP Random Walk action). A hit is treated exactly like a
+// tip-line call (same tipLineCall action queued for Streamer.bot, same first-caller-wins / decoy
+// rules), so nothing in Streamer.bot needs changing. A miss uses up that viewer's one guess for
+// this walk. The viewer's stream runs a few seconds behind, so the overlay sends the walk time it
+// was showing (vt) and the window stays open for up to DOBIN_MAX_DELAY_MS after the perp has gone.
+// ============================
+let perpTracks = {};
+try { perpTracks = require('./perp-tracks.json'); } catch (e) { console.warn('Dob-in: perp-tracks.json not found - dob-in disabled'); }
+const DOBIN_MAX_DELAY_MS = 15000;
+const DOBIN_TIME_SLACK_MS = 600;   // check the perp's position this far either side of the click
+const DOBIN_PAD_PX = 35;           // and allow this many pixels round their body
+
+function perpBoxAt(perpName, tMs) {
+    const st = perpTracks.stage, tr = perpTracks[perpName];
+    if (!st || !tr || !tr.boxes || !tr.boxes.length || tMs < 0) return null;
+    const ms = tr.walkMs, backMs = ms * (st.flipX - st.leftEndX) / (st.rightEndX - st.resetX);
+    const fi = Math.floor(tMs / (1000 / tr.fps)) % tr.boxes.length;
+    const b = tr.boxes[fi];
+    if (!b) return null;
+    const sw = tr.w * st.scale, sh = tr.h * st.scale;
+    const top = st.top + b[1] * sh, bottom = st.top + b[3] * sh;
+    if (tMs <= ms) {
+        const x = st.resetX + (st.rightEndX - st.resetX) * (tMs / ms);
+        return { l: x + b[0] * sw, r: x + b[2] * sw, t: top, b: bottom };
+    }
+    const u = tMs - ms - st.turnGapMs;
+    if (u < 0 || u > backMs) return null;
+    const x = st.flipX - (st.flipX - st.leftEndX) * (u / backMs);   // walking back, mirrored
+    return { l: x - b[2] * sw, r: x - b[0] * sw, t: top, b: bottom };
+}
+
+function dobInHit(perpName, vt, px, py) {
+    for (let t = vt - DOBIN_TIME_SLACK_MS; t <= vt + DOBIN_TIME_SLACK_MS; t += 50) {
+        const bx = perpBoxAt(perpName, t);
+        if (bx && px >= bx.l - DOBIN_PAD_PX && px <= bx.r + DOBIN_PAD_PX && py >= bx.t - DOBIN_PAD_PX && py <= bx.b + DOBIN_PAD_PX) return true;
+    }
+    return false;
+}
+
+function dobInWindowOpen() {
+    return tipLine.active && tipLine.startedAt && Date.now() < tipLine.until + DOBIN_MAX_DELAY_MS
+        && (tipLine.multi || !tipLine.claimedBy);
+}
+
+// Public, tiny, polled by the overlay. Never says WHICH perp is walking.
+app.get('/api/dob-in', viewerReadLimit, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const open = featureFlags.tipLine && dobInWindowOpen();
+    res.json({
+        now: Date.now(),
+        active: open,
+        walkId: open ? tipLine.walkId : '',
+        startedAt: open ? tipLine.startedAt : 0,
+        until: open ? tipLine.until : 0
+    });
+});
+
+app.post('/api/dob-in', queueIpLimit, (req, res) => {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        return res.status(status).json({ error: identity.error, message: identity.message });
+    }
+    if (!featureFlags.tipLine) return res.status(403).json({ error: 'not_allowed' });
+    const { walkId, x, y, vt } = req.body || {};
+    const nx = Number(x), ny = Number(y), nvt = Number(vt);
+    if (!isFinite(nx) || !isFinite(ny) || !isFinite(nvt) || nx < 0 || nx > 1 || ny < 0 || ny > 1) {
+        return res.status(400).json({ error: 'bad_click' });
+    }
+    if (String(walkId || '') !== tipLine.walkId || !dobInWindowOpen()) {
+        return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
+    }
+    // the walk time the viewer saw can't be ahead of the real one, nor more than the max delay behind
+    const realT = Date.now() - tipLine.startedAt;
+    if (nvt > realT + 1500 || nvt < realT - DOBIN_MAX_DELAY_MS - 1500) {
+        return res.status(400).json({ error: 'bad_time' });
+    }
+    if (!tipLine.guessed) tipLine.guessed = new Set();
+    if (tipLine.guessed.has(identity.userId)) {
+        return res.status(409).json({ error: 'tip_dup', message: "You've had your go on this one." });
+    }
+    if (tipLine.multi && tipLine.callers && tipLine.callers.has(identity.userId)) {
+        return res.status(409).json({ error: 'tip_dup', message: "You've already called this one in." });
+    }
+    if (queueUserOver(identity.userId)) {
+        return res.status(429).json({ error: 'rate_limited', message: 'Slow down a little and try again in a moment.' });
+    }
+    tipLine.guessed.add(identity.userId);
+
+    const hit = dobInHit(tipLine.perp, nvt, nx * (perpTracks.stage ? perpTracks.stage.canvasW : 1920), ny * (perpTracks.stage ? perpTracks.stage.canvasH : 1080));
+    if (!hit) {
+        // Wrong person dobbed in - Streamer.bot (Tip Line - Dob In Miss) cubes them for wasting Judges' time.
+        if (pendingActions.length < MAX_PENDING_ACTIONS) {
+            pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'dobInMiss',
+                payload: { walkId: tipLine.walkId }, queuedAt: new Date().toISOString() });
+        }
+        return res.json({ hit: false, message: "That's not them! Cubed for wasting Judges' time." });
+    }
+
+    // A hit counts as a tip-line call - same rules as POST /api/queue-action tipLineCall.
+    if (tipLine.multi) {
+        if (!tipLine.callers) tipLine.callers = new Set();
+        tipLine.callers.add(identity.userId);
+    } else {
+        if (tipLine.claimedBy) return res.status(409).json({ error: 'tip_taken', hit: true, message: 'Good eye - but someone beat you to it!' });
+        tipLine.claimedBy = identity.userId;
+    }
+    if (pendingActions.length >= MAX_PENDING_ACTIONS) {
+        return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    }
+    pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'tipLineCall',
+        payload: { walkId: tipLine.walkId, via: 'dobIn' }, queuedAt: new Date().toISOString() });
+    res.json({ hit: true, message: 'Got them! The Judges are on their way.' });
 });
 
 // ============================

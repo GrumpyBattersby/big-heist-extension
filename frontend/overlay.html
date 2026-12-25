@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sector 21 Dob-In</title>
+<script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap');
+    /* DOB-IN video overlay (added 2026-12-25). The whole page sits transparently over the stream;
+       only the button, the Judge's speech bubble and (while aiming) the click layer take clicks. */
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+        font-family: 'Oswald', 'Segoe UI', Arial, sans-serif; color: #eaf6ff; pointer-events: none; }
+    * { box-sizing: border-box; }
+
+    #dob-btn { position: absolute; right: 2.5%; bottom: 24%; pointer-events: auto; display: none;
+        border: 3px solid #f5c518; border-radius: 8px; background: linear-gradient(180deg, #c8102e, #7a0a1c);
+        color: #fff; font: 700 clamp(14px, 2.2vw, 30px) 'Oswald', sans-serif; letter-spacing: 1px;
+        padding: 0.35em 0.8em; cursor: pointer; box-shadow: 0 0 18px rgba(200,16,46,0.8);
+        animation: pulse 1s ease-in-out infinite; text-transform: uppercase; }
+    #dob-btn:hover { filter: brightness(1.15); }
+    #dob-btn .bar { display: block; height: 4px; margin-top: 4px; background: #f5c518; width: 100%; border-radius: 2px; }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    #aim-layer { position: absolute; inset: 0; pointer-events: auto; display: none; cursor: crosshair;
+        background: rgba(0,0,0,0.08); }
+    #judge { position: absolute; right: 2.5%; bottom: 24%; display: none; pointer-events: none;
+        align-items: flex-end; gap: 10px; max-width: 46%; }
+    #judge img { width: clamp(48px, 7vw, 110px); border: 3px solid #f5c518; border-radius: 50%; background: #0b1e2d; }
+    #judge .bubble { background: #fff; color: #111; border: 3px solid #111; border-radius: 14px;
+        padding: 0.5em 0.8em; font: 700 clamp(13px, 1.8vw, 26px) 'Oswald', sans-serif; line-height: 1.15;
+        position: relative; box-shadow: 3px 3px 0 #111; }
+    #judge .bubble small { display: block; font-weight: 500; font-size: 0.7em; color: #444; margin-top: 3px; }
+    #marker { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 4px solid #f5c518;
+        border-radius: 50%; display: none; pointer-events: none; box-shadow: 0 0 10px #000; }
+    #marker.hit { border-color: #2ecc40; } #marker.miss { border-color: #c8102e; }
+</style>
+</head>
+<body>
+    <button id="dob-btn" type="button">&#128680; Dob them in!<span class="bar" id="dob-bar"></span></button>
+    <div id="aim-layer"></div>
+    <div id="marker"></div>
+    <div id="judge"><div class="bubble" id="judge-text"></div><img id="judge-img" src="judge-icon.png" alt="Judge"></div>
+    <script src="overlay.js"></script>
+</body>
+</html>
