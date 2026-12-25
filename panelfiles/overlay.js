@@ -55,6 +55,23 @@
     }
     function stopAiming() { aiming = false; aim.style.display = "none"; }
 
+    // A small status line, shown ONLY to the broadcaster, saying whether the server knows who is
+    // watching (so a set-up problem shows up on the stream page instead of silently failing).
+    const statusEl = document.createElement("div");
+    statusEl.style.cssText = "position:absolute;left:8px;top:8px;font:12px Oswald,Arial,sans-serif;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.6);color:#fff;pointer-events:none;display:none";
+    document.body.appendChild(statusEl);
+    const STATUS_TEXT = { ok: "Dob-in overlay: ready", no_login: "Dob-in overlay: waiting for Twitch login",
+        invalid_token: "Dob-in overlay: server doesn't recognise this extension - check EXT_SECRET_DOBIN on Render",
+        identity_not_shared: "Dob-in overlay: share your Twitch ID with this extension (puzzle icon)" };
+    function showStatus(me) {
+        let role = "";
+        try { role = Twitch.ext.viewer.role; } catch (err) { role = ""; }
+        if (role !== "broadcaster") { statusEl.style.display = "none"; return; }
+        statusEl.textContent = STATUS_TEXT[me] || ("Dob-in overlay: " + (me || "can't reach the server"));
+        statusEl.style.display = "block";
+        statusEl.style.background = me === "ok" ? "rgba(0,120,40,.7)" : "rgba(160,0,20,.8)";
+    }
+
     let askedForId = false;
     function poll() {
         const sent = Date.now();
@@ -65,9 +82,10 @@
                 const back = Date.now();
                 if (typeof s.now === "number") clockOffset = s.now - (sent + back) / 2;
                 state = s;
+                showStatus(s.me);
                 if (s.armed && !aiming && !busy && guessedWalkId !== s.walkId) startAiming();
             })
-            .catch(function () { /* try again next poll */ });
+            .catch(function () { showStatus("can't reach the server (check the URL allowlist)"); });
     }
     setInterval(poll, POLL_MS);
     poll();

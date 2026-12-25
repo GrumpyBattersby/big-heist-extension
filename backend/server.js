@@ -348,9 +348,10 @@ function dobInOverlayAlive(userId) { return Date.now() - (dobInOverlaySeen.get(u
 app.get('/api/dob-in', viewerReadLimit, (req, res) => {
     res.set('Cache-Control', 'no-store');
     const open = featureFlags.tipLine && dobInWindowOpen();
-    let armed = false;
+    let armed = false, me = 'no_login';
     if (req.headers['authorization']) {
         const identity = resolveIdentity(req);
+        me = identity.error || 'ok';
         if (!identity.error) {
             dobInOverlaySeen.set(identity.userId, Date.now());
             if (dobInOverlaySeen.size > 5000) dobInOverlaySeen.clear();
@@ -363,7 +364,8 @@ app.get('/api/dob-in', viewerReadLimit, (req, res) => {
         walkId: open ? tipLine.walkId : '',
         startedAt: open ? tipLine.startedAt : 0,
         until: open ? tipLine.until : 0,
-        armed: armed
+        armed: armed,
+        me: me   // 'ok', 'no_login', 'invalid_token' (secret mismatch) or 'identity_not_shared' - shown to the broadcaster by the overlay
     });
 });
 
