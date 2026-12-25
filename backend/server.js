@@ -556,6 +556,240 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
 });
 
 // ============================
+// CREW BOARD (added 2026-12-26, Big Heist rework step 1) - one shared picture of the current Big
+// Heist for the video overlay and the panel: every task, who's on it, its item, how tough it
+// looks for this crew (the game's words, never a number), and what's still missing.
+// Streamer.bot builds the raw board (Big Heist - Push Crew Board) from ActiveBigHeist /
+// ActiveBigHeistState and pushes it here; viewers read it with GET /api/crew-board and click to
+// take or leave a task (queued to Streamer.bot as the existing joinCrew / joinTask /
+// unassignTask / useItem panel actions, so Task Assignment and Use Item still decide everything).
+// Names and mugshots come from each player's own pushed data (store), and viewer ids never leave
+// the server - each viewer just sees isMe on their own entries.
+// ============================
+let crewBoard = null;                    // the last push, as sent (userIds kept server-side only)
+const crewBoardPending = new Map();      // taskKey -> Map(userId -> claimedAt): clicks not confirmed by a push yet
+const CREW_PENDING_MS = 20000;
+const CREW_PHASES = ['crewing', 'rpg', 'final', 'locked', 'running'];
+const CREW_CLAIM_PHASES = ['crewing', 'rpg', 'final'];
+const ODDS_WORDS = ['Easy', 'Routine', '50:50', 'Hard', 'Difficult', 'Herculean', 'Near Impossible'];
+const ROLE_NEED = { Safecracking: 'a safecracker', Hacker: 'a hacker', Driver: 'a driver', Forger: 'a forger', Acrobatics: 'an acrobat',
+    Muscle: 'some muscle', Medic: 'a medic', Mastermind: 'a mastermind', Disguise: 'a master of disguise', Bluff: 'a smooth talker',
+    Surveillance: 'a lookout', Demolitions: 'a demolitions expert', SmallWeapons: 'a shooter', Pickpocket: 'a pickpocket', Negotiator: 'a negotiator' };
+const ROBBERY_FOR_CATEGORY = { Tool: 'tools', Tech: 'tech', Weapon: 'weapons', Vehicle: 'vehicle', Explosive: 'explosives', Consumable: 'consumables', Gear: 'gear' };
+
+function crewStr(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+function crewHumanize(s) { return String(s || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase()); }
+
+function cleanCrewBoard(b) {
+    if (!b || typeof b !== 'object' || !b.active) return null;
+    const ids = (arr) => Array.isArray(arr) ? arr.map(x => crewStr(String(x), 40)).filter(Boolean).slice(0, 12) : [];
+    const who = (o) => (o && typeof o === 'object' && o.userId) ? { userId: crewStr(String(o.userId), 40), item: crewStr(o.item, 60) } : null;
+    const tasks = Array.isArray(b.tasks) ? b.tasks.slice(0, 12).map((t, i) => ({
+        taskKey: crewStr(t.taskKey, 60),
+        order: Number(t.order) || i + 1,
+        label: crewStr(t.label, 60),
+        description: crewStr(t.description, 300),
+        role: crewStr(t.role, 30) || 'ANY',
+        makeOrBreak: !!t.makeOrBreak,
+        crewNeeded: Number.isFinite(Number(t.crewNeeded)) ? Number(t.crewNeeded) : 1,   // -1 = any number
+        members: ids(t.members),
+        skillMatch: ids(t.skillMatch),           // members who have the task's skill
+        requiredItem: t.requiredItem ? crewStr(t.requiredItem, 60) : null,
+        requiredBy: who(t.requiredBy),           // who committed the required item
+        bonusBy: who(t.bonusBy),                 // an optional bonus item, if any
+        odds: ODDS_WORDS.includes(t.odds) ? t.odds : null,
+        result: ['success', 'fail', 'rolling'].includes(t.result) ? t.result : null
+    })).filter(t => t.taskKey) : [];
+    return {
+        active: true,
+        phase: CREW_PHASES.includes(b.phase) ? b.phase : 'crewing',
+        heistKey: crewStr(b.heistKey, 60),
+        heistName: crewStr(b.heistName, 80),
+        location: crewStr(b.location, 120),
+        description: crewStr(b.description, 600),
+        reward: Number(b.reward) || 0,
+        tier: Number(b.tier) || 0,
+        crewName: crewStr(b.crewName, 80),
+        finalEndsAt: Number(b.finalEndsAt) || 0,          // ms epoch - the shrinking bar empties then
+        finalStartedAt: Number(b.finalStartedAt) || 0,
+        requiredVehicle: b.requiredVehicle ? crewStr(b.requiredVehicle, 60) : null,
+        getawayBy: who(b.getawayBy),
+        crew: ids(b.crew),                                 // everyone in the heist crew
+        wallySquad: !!b.wallySquad,                        // feature switch - off for launch
+        tasks,
+        updatedAt: Date.now()
+    };
+}
+
+app.post('/api/push-crew-board', (req, res) => {
+    if (!secretOk(req.headers['x-push-secret'], PUSH_SECRET)) return res.status(401).json({ error: 'Invalid push secret' });
+    crewBoard = cleanCrewBoard(req.body);
+    // a push is the truth: drop pending clicks it now shows, and any that are too old
+    const now = Date.now();
+    for (const [taskKey, m] of crewBoardPending) {
+        const t = crewBoard && crewBoard.tasks.find(x => x.taskKey === taskKey);
+        for (const [uid, at] of m) if (now - at > CREW_PENDING_MS || (t && t.members.includes(uid))) m.delete(uid);
+        if (!m.size) crewBoardPending.delete(taskKey);
+    }
+    if (!crewBoard) crewBoardPending.clear();
+    res.json({ ok: true });
+});
+
+function crewPerson(uid, meId) {
+    const p = store[uid] || {};
+    const hasShot = !!(p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0'));
+    return {
+        name: p.name || 'A perp',
+        mugshot: hasShot ? 'https://grumpybattersby.github.io/big-heist-extension/mugshots/' + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0') : null,
+        isMe: !!meId && uid === meId
+    };
+}
+function crewHasMugshot(uid) {
+    const p = store[uid];
+    return !!(p && (p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0')));
+}
+function crewOwns(uid, baseItem) {
+    const inv = (store[uid] && store[uid].inventory) || {};
+    return Object.keys(inv).some(k => inv[k] > 0 && (k === baseItem || k.split('_')[0] === baseItem || k.startsWith(baseItem + '_')));
+}
+// "No Safe Cracking Kit yet - rob the Robotics Toolshop" (or the kind of job, when this block has none)
+function crewItemHint(item) {
+    const cat = itemCatalog && itemCatalog[item] && itemCatalog[item].category;
+    const robCat = ROBBERY_FOR_CATEGORY[cat];
+    const place = robCat && currentBlockData.locations && currentBlockData.locations[robCat];
+    const name = crewHumanize(item);
+    if (place) return 'No ' + name + ' yet - rob the ' + place + ', or try Jean\'s.';
+    if (robCat) return 'No ' + name + ' yet - try a ' + robCat + ' job when the team moves on, or Jean\'s.';
+    return 'No ' + name + ' yet - try Jean\'s.';
+}
+
+function crewBoardView(meId) {
+    if (!crewBoard) return { active: false };
+    const b = crewBoard, now = Date.now();
+    const tasks = b.tasks.slice().sort((x, y) => x.order - y.order).map(t => {
+        const pend = crewBoardPending.get(t.taskKey);
+        const pendingIds = pend ? [...pend.keys()].filter(u => !t.members.includes(u)) : [];
+        const filled = t.members.length + pendingIds.length;
+        const missing = [];
+        if (t.crewNeeded !== -1 && filled < t.crewNeeded) missing.push('Needs ' + (ROLE_NEED[t.role] || 'someone'));
+        if (t.requiredItem && !t.requiredBy) missing.push(crewItemHint(t.requiredItem));
+        return {
+            taskKey: t.taskKey,
+            label: t.label || crewHumanize(t.taskKey),
+            description: t.description,
+            role: t.role,
+            makeOrBreak: t.makeOrBreak,
+            crewNeeded: t.crewNeeded,
+            crewFilled: filled,
+            full: t.crewNeeded !== -1 && filled >= t.crewNeeded,
+            members: t.members.map(u => Object.assign(crewPerson(u, meId), { skillMatch: t.skillMatch.includes(u) }))
+                .concat(pendingIds.map(u => Object.assign(crewPerson(u, meId), { pending: true }))),
+            item: t.requiredItem ? { name: t.requiredItem, label: crewHumanize(t.requiredItem), filled: !!t.requiredBy,
+                byName: t.requiredBy ? crewPerson(t.requiredBy.userId, meId).name : null, byMe: !!(t.requiredBy && t.requiredBy.userId === meId),
+                iOwn: !!meId && !t.requiredBy && crewOwns(meId, t.requiredItem) } : null,
+            odds: t.odds,
+            result: t.result,
+            missing
+        };
+    });
+    const ready = tasks.filter(t => !t.missing.length).length;
+    const view = {
+        active: true, now, phase: b.phase,
+        heistKey: b.heistKey, heistName: b.heistName, location: b.location, description: b.description,
+        reward: b.reward, tier: b.tier, crewName: b.crewName,
+        finalStartedAt: b.finalStartedAt, finalEndsAt: b.finalEndsAt,
+        getaway: { required: b.requiredVehicle, requiredLabel: b.requiredVehicle ? crewHumanize(b.requiredVehicle) : null,
+            filled: !!b.getawayBy, item: b.getawayBy ? crewHumanize(b.getawayBy.item) : null,
+            byName: b.getawayBy ? crewPerson(b.getawayBy.userId, meId).name : null, byMe: !!(b.getawayBy && b.getawayBy.userId === meId),
+            missing: b.requiredVehicle && !b.getawayBy ? crewItemHint(b.requiredVehicle) : null },
+        tasksReady: ready, tasksTotal: tasks.length,
+        canClaim: CREW_CLAIM_PHASES.includes(b.phase),
+        tasks
+    };
+    if (meId) {
+        view.me = { hasMugshot: crewHasMugshot(meId), inCrew: b.crew.includes(meId),
+            myTasks: tasks.filter(t => t.members.some(m => m.isMe)).map(t => t.taskKey) };
+    }
+    return view;
+}
+
+app.get('/api/crew-board', viewerReadLimit, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    let meId = null;
+    if (req.headers['authorization']) {
+        const identity = resolveIdentity(req);
+        if (!identity.error) meId = identity.userId;
+    }
+    res.json(crewBoardView(meId));
+});
+
+function crewQueue(uid, type, payload, platform) {
+    if (pendingActions.length >= MAX_PENDING_ACTIONS) return false;
+    pendingActions.push({ id: nextActionId++, userId: uid, type, payload: payload || {}, queuedAt: new Date().toISOString() });
+    return true;
+}
+function crewAuth(req, res) {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        res.status(status).json({ error: identity.error, message: identity.message });
+        return null;
+    }
+    if (!featureFlags.bigHeist) { res.status(403).json({ error: 'not_allowed', message: 'The Big Heist is switched off right now.' }); return null; }
+    if (!crewBoard) { res.status(409).json({ error: 'no_heist', message: 'No Big Heist is being planned right now.' }); return null; }
+    if (!CREW_CLAIM_PHASES.includes(crewBoard.phase)) { res.status(409).json({ error: 'locked', message: 'Too late - the crew is locked in.' }); return null; }
+    if (queueUserOver(identity.userId)) { res.status(429).json({ error: 'rate_limited', message: 'Slow down a little and try again in a moment.' }); return null; }
+    return identity;
+}
+
+// Take a task: "I'll do that". Needs a mugshot first (Heist - Pick Mugshot). Joins the crew too if
+// needed. The first click wins a slot - a click that would overfill the task is refused here, and
+// Task Assignment checks again in Streamer.bot.
+app.post('/api/crew-board/claim', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const taskKey = crewStr((req.body || {}).taskKey, 60);
+    const t = crewBoard.tasks.find(x => x.taskKey === taskKey);
+    if (!t) return res.status(400).json({ error: 'bad_task' });
+    if (!crewHasMugshot(uid)) return res.status(409).json({ error: 'needs_mugshot', message: 'Get your mugshot taken first - then you can join the job.' });
+    const pend = crewBoardPending.get(taskKey) || new Map();
+    if (t.members.includes(uid) || pend.has(uid)) return res.json({ ok: true, already: true });
+    const filled = t.members.length + [...pend.keys()].filter(u => !t.members.includes(u)).length;
+    if (t.crewNeeded !== -1 && filled >= t.crewNeeded) return res.status(409).json({ error: 'task_full', message: 'Someone beat you to it - that one\'s full.' });
+    if (!crewBoard.crew.includes(uid) && !crewQueue(uid, 'joinCrew', {}, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    if (!crewQueue(uid, 'joinTask', { taskKey }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    pend.set(uid, Date.now()); crewBoardPending.set(taskKey, pend);
+    res.json({ ok: true, message: 'You\'re on it.' });
+});
+
+app.post('/api/crew-board/leave', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const taskKey = crewStr((req.body || {}).taskKey, 60);
+    const t = crewBoard.tasks.find(x => x.taskKey === taskKey);
+    if (!t) return res.status(400).json({ error: 'bad_task' });
+    const pend = crewBoardPending.get(taskKey);
+    if (pend) pend.delete(uid);
+    if (!t.members.includes(uid)) return res.json({ ok: true });
+    if (!crewQueue(uid, 'unassignTask', { taskKey }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    res.json({ ok: true, message: 'You\'ve stepped off that one.' });
+});
+
+// Put your own item on a task (or the getaway) - the same "<item> for <task>" Use Item takes from the panel.
+app.post('/api/crew-board/give-item', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const target = crewStr((req.body || {}).taskKey, 60);
+    let item = null;
+    if (target === 'getaway') item = crewStr((req.body || {}).item, 60) || crewBoard.requiredVehicle;
+    else { const t = crewBoard.tasks.find(x => x.taskKey === target); if (!t) return res.status(400).json({ error: 'bad_task' }); item = t.requiredItem; }
+    if (!item) return res.status(400).json({ error: 'no_item' });
+    if (!crewOwns(uid, item)) return res.status(409).json({ error: 'not_owned', message: 'You haven\'t got a ' + crewHumanize(item) + '.' });
+    if (!crewQueue(uid, 'useItem', { itemForDestination: item + ' for ' + target }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    res.json({ ok: true, message: crewHumanize(item) + ' handed over.' });
+});
+
+// ============================
 // FEATURE FLAGS - lets the streamer hold a panel feature back after it's already been coded and
 // deployed, then reveal it on stream whenever they're actually ready, instead of it just
 // appearing for every viewer the moment new panel code goes live. Same GLOBAL-state pattern as
