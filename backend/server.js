@@ -271,7 +271,8 @@ app.post('/api/push-tip-line', (req, res) => {
             claimedBy: sameWalk ? tipLine.claimedBy : null, multi: !!multi, callers: sameWalk && tipLine.callers ? tipLine.callers : new Set(),
             // DOB-IN (added 2026-12-25): when this walk started, on the server's clock, and who has already had their one guess
             startedAt: sameWalk && tipLine.startedAt ? tipLine.startedAt : Date.now(),
-            guessed: sameWalk && tipLine.guessed ? tipLine.guessed : new Set() };
+            guessed: sameWalk && tipLine.guessed ? tipLine.guessed : new Set(),
+            armed: sameWalk && tipLine.armed ? tipLine.armed : new Set() };
     } else if (!wid || wid === tipLine.walkId) {
         tipLine.active = false;
     }
@@ -338,17 +339,54 @@ function dobInWindowOpen() {
         && (tipLine.multi || !tipLine.claimedBy);
 }
 
-// Public, tiny, polled by the overlay. Never says WHICH perp is walking.
+// Polled by the overlay every second or so. Never says WHICH perp is walking. When the overlay
+// sends its viewer's login, the server also notes that this viewer has the overlay running (so the
+// panel's CALL THE TIP LINE knows to hand over to it) and tells the overlay if this viewer has
+// pressed CALL THE TIP LINE for the current walk ("armed").
+const dobInOverlaySeen = new Map();   // userId -> last poll time
+function dobInOverlayAlive(userId) { return Date.now() - (dobInOverlaySeen.get(userId) || 0) < 6000; }
 app.get('/api/dob-in', viewerReadLimit, (req, res) => {
     res.set('Cache-Control', 'no-store');
     const open = featureFlags.tipLine && dobInWindowOpen();
+    let armed = false;
+    if (req.headers['authorization']) {
+        const identity = resolveIdentity(req);
+        if (!identity.error) {
+            dobInOverlaySeen.set(identity.userId, Date.now());
+            if (dobInOverlaySeen.size > 5000) dobInOverlaySeen.clear();
+            armed = open && !!tipLine.armed && tipLine.armed.has(identity.userId) && !(tipLine.guessed && tipLine.guessed.has(identity.userId));
+        }
+    }
     res.json({
         now: Date.now(),
         active: open,
         walkId: open ? tipLine.walkId : '',
         startedAt: open ? tipLine.startedAt : 0,
-        until: open ? tipLine.until : 0
+        until: open ? tipLine.until : 0,
+        armed: armed
     });
+});
+
+// Called by the PANEL's CALL THE TIP LINE button. If this viewer has the Dob-In overlay running,
+// the call is held and the overlay asks them to click the perp ({ handedOver: true }). If not
+// (phones, no overlay) the panel goes on and makes the normal one-press tipLineCall.
+app.post('/api/dob-in/arm', queueIpLimit, (req, res) => {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        return res.status(status).json({ error: identity.error, message: identity.message });
+    }
+    const wid = String((req.body && req.body.walkId) || '');
+    if (!featureFlags.tipLine || wid !== tipLine.walkId || !dobInWindowOpen()) {
+        return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
+    }
+    if (!dobInOverlayAlive(identity.userId)) return res.json({ handedOver: false });
+    if (tipLine.guessed && tipLine.guessed.has(identity.userId)) {
+        return res.status(409).json({ error: 'tip_dup', message: "You've had your go on this one." });
+    }
+    if (!tipLine.armed) tipLine.armed = new Set();
+    tipLine.armed.add(identity.userId);
+    res.json({ handedOver: true, message: 'Thank you, citizen! Now click on them on the stream before they get away.' });
 });
 
 app.post('/api/dob-in', queueIpLimit, (req, res) => {
@@ -377,6 +415,9 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
     }
     if (tipLine.multi && tipLine.callers && tipLine.callers.has(identity.userId)) {
         return res.status(409).json({ error: 'tip_dup', message: "You've already called this one in." });
+    }
+    if (!tipLine.armed || !tipLine.armed.has(identity.userId)) {
+        return res.status(409).json({ error: 'not_armed', message: 'Press Call the tip line in the panel first.' });
     }
     if (queueUserOver(identity.userId)) {
         return res.status(429).json({ error: 'rate_limited', message: 'Slow down a little and try again in a moment.' });
@@ -712,7 +753,15 @@ function resolveIdentity(req) {
     try {
         decoded = jwt.verify(token, Buffer.from(EXT_SECRET, 'base64'), { algorithms: ['HS256'] });
     } catch (err) {
-        return { error: 'invalid_token', message: 'Invalid or expired token' };
+        // DOB-IN (added 2026-12-25): the click-on-stream overlay is its own small extension
+        // ("Big Heist Dob-In"), because Twitch only lets one extension sit in one slot. Its viewers'
+        // logins are signed with that extension's secret, set on Render as EXT_SECRET_DOBIN.
+        decoded = null;
+        if (process.env.EXT_SECRET_DOBIN) {
+            try { decoded = jwt.verify(token, Buffer.from(process.env.EXT_SECRET_DOBIN, 'base64'), { algorithms: ['HS256'] }); }
+            catch (err2) { decoded = null; }
+        }
+        if (!decoded) return { error: 'invalid_token', message: 'Invalid or expired token' };
     }
 
     // decoded.user_id is only present if the viewer has granted "share your Twitch user ID"
