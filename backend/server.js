@@ -967,6 +967,9 @@ app.post('/api/push-data', (req, res) => {
 // DELETE DATA - called when a perp's status is reset (e.g. Debug - Remove Perp Status),
 // so the panel doesn't keep showing stale data for someone who's no longer a perp
 // ============================
+// (2026-12-27) restart recovery - see the my-data not-found branch
+let removedSinceBoot = {}, resyncAskedAt = {};
+
 app.post('/api/delete-data', (req, res) => {
     const providedSecret = req.headers['x-push-secret'];
     if (!secretOk(providedSecret, PUSH_SECRET)) {
@@ -980,6 +983,7 @@ app.post('/api/delete-data', (req, res) => {
 
     delete store[userId];
     saveStore();
+    removedSinceBoot[userId] = Date.now();
 
     res.json({ success: true });
 });
@@ -1174,8 +1178,18 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
     const live = computeEffectiveLive();
 
     if (!perpData) {
+        // (2026-12-27) A Render restart or deploy wipes the store, so a viewer who already has
+        // a perp comes back "not found" until Streamer.bot pushes them again. Ask Streamer.bot
+        // (Process Panel Actions, "resync") to push this viewer now - at most once every 30 s per
+        // viewer. Streamer.bot ignores it for anyone who isn't really a perp.
+        const removed = !!removedSinceBoot[identity.userId];
+        if (!removed && Date.now() - (resyncAskedAt[identity.userId] || 0) > 30000 && pendingActions.length < MAX_PENDING_ACTIONS) {
+            resyncAskedAt[identity.userId] = Date.now();
+            pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'resync', payload: {}, queuedAt: new Date().toISOString() });
+        }
         return res.json({
             found: false,
+            removed: removed,
             live: live,
             heistVote: heistVote,
             blockWar: blockWar,
