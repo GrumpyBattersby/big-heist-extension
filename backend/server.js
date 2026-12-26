@@ -1367,8 +1367,15 @@ app.post('/api/current-block', (req, res) => {
 app.get('/api/current-block', (req, res) => {
     // Public, no auth needed - which Block is currently active isn't sensitive per-viewer data.
     res.set('Cache-Control', 'no-store');
+    // (2026-12-27) a restart forgets the place - ask Streamer.bot (Process Panel Actions, "resyncBlock")
+    // to push it again, at most once every 30 seconds
+    if (!currentBlockData.block && Date.now() - blockResyncAskedAt > 30000 && pendingActions.length < MAX_PENDING_ACTIONS) {
+        blockResyncAskedAt = Date.now();
+        pendingActions.push({ id: nextActionId++, userId: 'system', type: 'resyncBlock', payload: {}, queuedAt: new Date().toISOString() });
+    }
     res.json(currentBlockData);
 });
+let blockResyncAskedAt = 0;
 
 // Called by the PANEL (authenticated the same way as /api/my-data - Twitch JWT or YouTube
 // link-code session, so nobody can queue an action pretending to be someone else). Now stamps
