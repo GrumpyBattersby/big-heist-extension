@@ -287,7 +287,7 @@ app.post('/api/push-tip-line', (req, res) => {
         let g = null;
         if (geom && typeof geom === 'object') {
             g = {};
-            for (const k of ['edge', 'cx', 'cy', 'scale', 'inMs', 'holdMs', 'outMs']) if (geom[k] !== undefined) g[k] = k === 'edge' ? String(geom[k]).slice(0, 10) : Number(geom[k]);
+            for (const k of ['edge', 'cx', 'cy', 'scale', 'top', 'inMs', 'holdMs', 'outMs']) if (geom[k] !== undefined) g[k] = k === 'edge' ? String(geom[k]).slice(0, 10) : Number(geom[k]);
         }
         // multi: a decoy - everyone may call it in (once each); Streamer.bot cubes them all once it's gone
         tipTargets.set(wid, { walkId: wid, perp: String(perp || '').slice(0, 60), kind: kind === 'peek' ? 'peek' : 'walk', geom: g,
@@ -334,8 +334,10 @@ const DOBIN_SEARCH_MS = 3000;      // for the broadcaster's calibration read-out
 const PEEK_PAD_PX = 25;            // peekers sit still, so a little more slack round them
 const DOBIN_ARM_MS = 25000;        // how long a CALL THE TIP LINE press stays armed
 
-function perpBoxAt(perpName, tMs) {
-    const st = perpTracks.stage, tr = perpTracks[perpName];
+// geom (optional): { scale, top } for the smaller walkers further back (2026-12-26: up to three walk at once)
+function perpBoxAt(perpName, tMs, geom) {
+    const st0 = perpTracks.stage, tr = perpTracks[perpName];
+    const st = (geom && (geom.scale || geom.top)) ? Object.assign({}, st0, geom.scale ? { scale: geom.scale } : {}, geom.top ? { top: geom.top } : {}) : st0;
     if (!st || !tr || !tr.boxes || !tr.boxes.length || tMs < 0) return null;
     const ms = tr.walkMs, backMs = ms * (st.flipX - st.leftEndX) / (st.rightEndX - st.resetX);
     const fi = Math.floor(tMs / (1000 / tr.fps)) % tr.boxes.length;
@@ -355,18 +357,18 @@ function perpBoxAt(perpName, tMs) {
 
 // Returns the time offset (ms, nearest to 0) at which the click lands on the perp, searching
 // +/- DOBIN_SEARCH_MS, or null if it never does. A hit is an offset inside -EARLY..+LATE.
-function dobInOffset(perpName, vt, px, py) {
+function dobInOffset(perpName, vt, px, py, geom) {
     let best = null;
     for (let d = -DOBIN_SEARCH_MS; d <= DOBIN_SEARCH_MS; d += 25) {
-        const bx = perpBoxAt(perpName, vt + d);
+        const bx = perpBoxAt(perpName, vt + d, geom);
         if (bx && px >= bx.l - DOBIN_PAD_PX && px <= bx.r + DOBIN_PAD_PX && py >= bx.t - DOBIN_PAD_PX && py <= bx.b + DOBIN_PAD_PX) {
             if (best === null || Math.abs(d) < Math.abs(best)) best = d;
         }
     }
     return best;
 }
-function dobInHit(perpName, vt, px, py) {
-    const off = dobInOffset(perpName, vt, px, py);
+function dobInHit(perpName, vt, px, py, geom) {
+    const off = dobInOffset(perpName, vt, px, py, geom);
     return { hit: off !== null && off >= -DOBIN_EARLY_MS && off <= DOBIN_LATE_MS, offsetMs: off };
 }
 
@@ -519,7 +521,7 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
         if (!t.startedAt || Date.now() > t.until + DOBIN_MAX_DELAY_MS) continue;   // claimed ones too, so a late click on them says 'beaten to it'
         const tt = clickAt - t.startedAt;
         if (tt < -2000) continue;
-        const check = t.kind === 'peek' ? peekHit(t, tt, px, py) : dobInHit(t.perp, tt, px, py);
+        const check = t.kind === 'peek' ? peekHit(t, tt, px, py) : dobInHit(t.perp, tt, px, py, t.geom);
         if (check.offsetMs !== null && (nearest === null || Math.abs(check.offsetMs) < Math.abs(nearest))) nearest = check.offsetMs;
         if (check.hit) {
             // prefer a perp that's still up for grabs over one somebody's already dobbed in
