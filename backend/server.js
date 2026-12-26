@@ -534,7 +534,7 @@ app.post('/api/dob-in', queueIpLimit, (req, res) => {
             pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'dobInMiss',
                 payload: { walkId: ref.walkId }, queuedAt: new Date().toISOString() });
         }
-        return res.json({ hit: false, offsetMs: nearest, message: "There's nobody there, citizen! Cubed for wasting Judges' time." });
+        return res.json({ hit: false, offsetMs: nearest, message: "There's nobody where you pointed, citizen! You're cubed for wasting Judges' time." });
     }
 
     // A hit counts as a tip-line call for THAT perp - same rules as POST /api/queue-action tipLineCall.

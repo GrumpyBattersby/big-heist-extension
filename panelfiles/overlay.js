@@ -51,7 +51,7 @@
     function startAiming() {
         aiming = true;
         aim.style.display = "block";
-        say("Thank you, citizen! Where are they?", "Click on them before they get away.", 0);
+        say("Thank you, citizen! Where are they?", "Click on them on screen quickly before they get away.", 0);
     }
     function stopAiming() { aiming = false; aim.style.display = "none"; }
 
