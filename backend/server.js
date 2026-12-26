@@ -884,7 +884,7 @@ app.post('/api/push-data', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying } = req.body;
+    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying } = req.body;
 
     if (!userId) {
         return res.status(400).json({ error: 'userId is required' });
@@ -915,6 +915,7 @@ app.post('/api/push-data', (req, res) => {
         candidateHashes: candidateHashes || [],
         // (2026-12-27) the 3 faces as pool pictures, e.g. ["Male/11", ...] - they're already on Pages under pool/, so they show at once
         candidatePool: candidatePool || [],
+        profileImageUrl: profileImageUrl || '',
         mugshotVersion: mugshotVersion || '0',
         // Same ground-truth verification, but for the final claimed mugshot - computed by
         // Pick Mugshot at claim time.
@@ -1209,6 +1210,7 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
         pendingMugshotPick: perpData.pendingMugshotPick || false,
         candidateHashes: perpData.candidateHashes || [],
         candidatePool: perpData.candidatePool || [],
+        profileImageUrl: perpData.profileImageUrl || '',
         mugshotVersion: perpData.mugshotVersion || '0',
         mugshotHash: perpData.mugshotHash || '',
         panelOverride: perpData.panelOverride || null,
