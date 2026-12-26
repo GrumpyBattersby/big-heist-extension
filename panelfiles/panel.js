@@ -3488,6 +3488,8 @@
                 html += '<div class="juan-quote">' + escapeHtml(bh.heistName) + (bh.location ? ' - ' + escapeHtml(bh.location) : '') + '</div>';
                 if (bh.description) html += '<div class="items-text">' + escapeHtml(bh.description) + '</div>';
                 html += '<div class="items-text">Reward: <span class="creds-text">' + bh.reward + '</span> creds' + (bh.crewTogether ? ' - crew stays together on this one.' : '') + '</div>';
+                html += renderTaskMap(bh);
+                refreshCrewBoard();
 
                 if (bh.crewName) {
                     const logoFile = CREW_LOGOS[bh.crewName];
@@ -3528,7 +3530,7 @@
                     else difficultyWord = "a near impossible";
                     const difficultySentence = 'This is going to be ' + difficultyWord + ' task for you ' + task.difficulty + '.';
 
-                    html += '<div class="task-block">';
+                    html += '<div class="task-block" id="task-block-' + i + '">';
                     const statusInfo = taskStatusIcon(task);
                     html += '<div class="task-header"><span>' + (i + 1) + ': ' + escapeHtml(humanize(task.taskKey).toUpperCase()) + '</span>'
                         + '<span class="task-status-icon ' + statusInfo.cls + '" title="' + escapeHtml(statusInfo.tooltip) + '">' + statusInfo.icon + '</span></div>';
@@ -4312,6 +4314,7 @@
             });
         }
 
+        bindTaskMap();
         const joinCrewButton = document.getElementById("panel-joincrew-button");
         if (joinCrewButton) {
             joinCrewButton.addEventListener("click", function () {
@@ -4943,6 +4946,120 @@
     // nor item at all, amber = everything else incomplete). Unlike that OBS display, this isn't
     // gated behind "revealed" - a player checking their own panel should always see the real
     // status, not wait for the on-stream reveal moment.
+    // ============================
+    // TASK MAP (added 2026-12-26) - the heist's map with a hologram tile per task, laid out exactly as
+    // on the stream (the Heist Layout Builder's layout, sent along with the crew board). Dim tiles
+    // still need someone; lit ones show who took them. Items show a tick once brought. Tap a tile to
+    // jump to that task below. Art is on GitHub Pages under heist-board/.
+    // ============================
+    const HEIST_BOARD_URL = "https://grumpybattersby.github.io/big-heist-extension/heist-board";
+    const TM_ROLE_ICON = { Safecracking: 'Safecracking', Hacker: 'Hacker', Driver: 'Driver', Forger: 'Forger', Acrobatics: 'Acrobatics', Muscle: 'Muscle', Medic: 'Medic', Mastermind: 'Mastermind', Disguise: 'Disguise', Bluff: 'Bluff', Surveillance: 'Surveillance', Demolitions: 'Demolitions', SmallWeapons: 'Small Weapons', Pickpocket: 'Pickpocket', Negotiator: 'Negotiator', ANY: 'Any Role' };
+    const TM_VEHICLES = { GetawayCar: 1, GetawayVan: 1, HoverCar: 1, ArmouredCar: 1, HoverArmouredVan: 1, Helicopter: 1, Speedboat: 1, EmergencyVehicle: 1 };
+    let crewBoardCache = null, crewBoardFetchedAt = 0;
+    function tmUrl(path) { return HEIST_BOARD_URL + '/' + path.split('/').map(encodeURIComponent).join('/'); }
+    function refreshCrewBoard() {
+        if (Date.now() - crewBoardFetchedAt < 4000) return;
+        crewBoardFetchedAt = Date.now();
+        fetch(BACKEND_URL + "/api/crew-board", { headers: getAuthHeaders(), cache: "no-store" })
+            .then(function (r) { return r.json(); })
+            .then(function (b) {
+                const before = JSON.stringify(crewBoardCache);
+                crewBoardCache = b;
+                if (JSON.stringify(b) === before) return;
+                const el = document.getElementById("heist-task-map");
+                const bh = lastFetchedData && lastFetchedData.bigHeist;
+                if (bh) {
+                    const html = renderTaskMap(bh);
+                    if (el) el.outerHTML = html || '';
+                    else if (html) { const r = document.getElementById("heist-task-map-slot"); if (r) r.outerHTML = html; }
+                    bindTaskMap();
+                }
+            })
+            .catch(function () { /* try again on the next refresh */ });
+    }
+    function renderTaskMap(bh) {
+        const cb = crewBoardCache;
+        const lay = cb && cb.active && cb.layout && cb.heistKey === bh.heistKey ? cb.layout : null;
+        if (!lay || !lay.map) return '<div id="heist-task-map-slot"></div>';
+        const S = lay.scale || 1, W = 1440, H = 1080;
+        const pct = function (v, of) { return (v * 100).toFixed(2) + '%'; };
+        const byKey = {};
+        (cb.tasks || []).forEach(function (t) { byKey[t.taskKey] = t; });
+        const still = tmUrl('maps/' + lay.map.replace(/\.(png|jpe?g|webp)$/i, '') + '.jpg');
+        const moving = tmUrl('maps/' + lay.map.replace(/\.(png|jpe?g|webp)$/i, '') + '.mp4');
+        let h = '<div id="heist-task-map" class="tm-wrap">';
+        h += '<img class="tm-map" src="' + still + '" alt="">';
+        h += '<video class="tm-map" src="' + moving + '" muted loop autoplay playsinline onerror="this.remove()"></video>';
+        let lines = '', spots = '', tiles = '';
+        (bh.tasks || []).forEach(function (task, i) {
+            const p = lay.tasks && lay.tasks[task.taskKey];
+            if (!p) return;
+            const live = byKey[task.taskKey] || {};
+            const who = (live.members || []).filter(function (m) { return !m.pending; });
+            const taken = who.length > 0 || (task.crewFilled || 0) > 0;
+            const tw = 210 * S, th = 210 * S;
+            const x0 = p.card[0] * W, y0 = p.card[1] * H + 16 * S;
+            const sx = p.spot[0] * W, sy = p.spot[1] * H;
+            const cx = x0 + tw / 2, cy = y0 + th / 2;
+            if (!(sx >= x0 && sx <= x0 + tw && sy >= y0 && sy <= y0 + th)) {
+                // start the line where it leaves the tile, not under it
+                const dx = sx - cx, dy = sy - cy;
+                let k = Infinity;
+                if (dx) k = Math.min(k, (tw / 2 + 4) / Math.abs(dx));
+                if (dy) k = Math.min(k, (th / 2 + 4) / Math.abs(dy));
+                lines += '<line x1="' + (cx + dx * k).toFixed(1) + '" y1="' + (cy + dy * k).toFixed(1) + '" x2="' + sx + '" y2="' + sy + '"/>';
+            }
+            spots += '<div class="tm-spot" style="left:' + pct(p.spot[0]) + ';top:' + pct(p.spot[1]) + '">' + (i + 1) + '</div>';
+            const icon = tmUrl('icons/' + (TM_ROLE_ICON[task.requiredRole] || 'Any Role') + '.jpg');
+            let t = '<button class="tm-tile' + (taken ? ' tm-on' : '') + '" data-task-index="' + i + '" style="left:' + pct(x0 / W) + ';top:' + pct(y0 / H) + ';width:' + pct(tw / W) + '" title="' + escapeHtml((p.label || humanize(task.taskKey)) + (taken ? ' - taken' : ' - ' + (task.requiredRole || 'anyone'))) + '">';
+            t += '<img src="' + icon + '" alt=""><span class="tm-num">' + (i + 1) + '</span>';
+            if (taken) {
+                const m = who[0];
+                t += '<span class="tm-mug">' + (m && m.mugshot ? '<img src="' + escapeHtml(m.mugshot) + '" alt="">' : '?') + '</span>';
+                if (m && m.isMe) t += '<span class="tm-me">YOU</span>';
+            }
+            t += '</button>';
+            tiles += t;
+            if (p.item && task.requiredItem && !(TM_VEHICLES[task.requiredItem] && task.requiredItem === bh.requiredVehicle)) {
+                const got = !!task.requiredItemFilled;
+                tiles += '<div class="tm-item' + (got ? ' tm-on' : '') + '" style="left:' + pct(p.item[0]) + ';top:' + pct(p.item[1] + 14 * S / H) + ';width:' + pct(99 * S / W) + '"><img src="' + tmUrl('icons/Item ' + task.requiredItem + '.jpg') + '" alt="">' + (got ? '<span class="tm-tick">&#10003;</span>' : '') + '</div>';
+            }
+        });
+        if (lay.vehicle && bh.requiredVehicle) {
+            const got = !!(bh.getawayVehicleName && bh.getawayVehicleName.toLowerCase() === bh.requiredVehicle.toLowerCase());
+            tiles += '<div class="tm-item' + (got ? ' tm-on' : '') + '" style="left:' + pct(lay.vehicle.card[0]) + ';top:' + pct(lay.vehicle.card[1] + 14 * S / H) + ';width:' + pct(99 * S / W) + '"><img src="' + tmUrl('icons/Item ' + lay.vehicle.type + '.jpg') + '" alt="">' + (got ? '<span class="tm-tick">&#10003;</span>' : '') + '</div>';
+        }
+        h += '<svg class="tm-lines" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + lines + '</svg>' + spots + tiles + '</div>';
+        h += '<div class="tm-hint">Tap a task on the map to jump to it.</div>';
+        return h;
+    }
+    function bindTaskMap() {
+        document.querySelectorAll('#heist-task-map .tm-tile').forEach(function (b) {
+            b.onclick = function () {
+                const el = document.getElementById('task-block-' + b.getAttribute('data-task-index'));
+                if (!el) return;
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.remove('tm-flash'); void el.offsetWidth; el.classList.add('tm-flash');
+            };
+        });
+    }
+    (function addTaskMapStyles() {
+        const css = '.tm-wrap{position:relative;width:100%;aspect-ratio:4/3;margin:6px 0 2px;overflow:hidden;border-radius:6px;background:#000}'
+            + '.tm-map{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}'
+            + '.tm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.tm-lines line{stroke:#ffc83c;stroke-width:5;opacity:.9}'
+            + '.tm-spot{position:absolute;width:6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#ffc83c;color:#000;font:700 9px Arial,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #000,0 0 5px rgba(255,200,60,.9)}'
+            + '.tm-tile{position:absolute;aspect-ratio:1;padding:0;border:1px solid #50e6ff;background:rgba(0,0,0,.55);border-radius:3px;cursor:pointer;box-shadow:0 0 4px rgba(80,230,255,.6)}'
+            + '.tm-tile img{width:100%;height:100%;display:block;mix-blend-mode:screen;filter:brightness(.5)}.tm-tile.tm-on img{filter:none}.tm-tile.tm-on{box-shadow:0 0 7px #50e6ff}'
+            + '.tm-num{position:absolute;left:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#ffc83c;color:#000;font:700 8px/13px Arial,sans-serif;text-align:center}'
+            + '.tm-mug{position:absolute;right:-6px;bottom:-6px;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#1c2634;box-shadow:0 0 0 1.5px #50e6ff;color:#50e6ff;font:700 9px/1 Arial;display:flex;align-items:center;justify-content:center}.tm-mug img{width:100%;height:100%;object-fit:cover;filter:none;mix-blend-mode:normal}'
+            + '.tm-me{position:absolute;left:50%;top:-9px;transform:translateX(-50%);background:#78ffa0;color:#06210f;font:700 7px/9px Arial;padding:0 3px;border-radius:3px}'
+            + '.tm-item{position:absolute;aspect-ratio:4/3;border:1px solid #2f7d93;background:rgba(0,0,0,.55);border-radius:2px}.tm-item img{width:100%;height:100%;display:block;mix-blend-mode:screen;filter:brightness(.5)}.tm-item.tm-on img{filter:none}'
+            + '.tm-tick{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;border-radius:50%;background:#78ffa0;color:#06210f;font:900 7px/10px Arial;text-align:center}'
+            + '.tm-hint{font-size:10px;color:#8fb3c2;text-align:center;margin-bottom:6px}'
+            + '@keyframes tmflash{0%{box-shadow:0 0 0 2px #ffc83c}100%{box-shadow:0 0 0 0 transparent}}.tm-flash{animation:tmflash 1.2s ease-out}';
+        const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    })();
+
     function taskStatusIcon(task) {
         const hasPerson = (task.crewFilled || 0) > 0;
         const needsItem = !!task.requiredItem;

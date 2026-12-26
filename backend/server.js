@@ -582,6 +582,26 @@ const ROBBERY_FOR_CATEGORY = { Tool: 'tools', Tech: 'tech', Weapon: 'weapons', V
 function crewStr(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
 function crewHumanize(s) { return String(s || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase()); }
 
+// The Heist Layout Builder's layout (2026-12-26): where each task tile, its map spot and its item
+// sit, as fractions of the 1440x1080 map, plus the map file and an overall size. The panel draws
+// the task map from it.
+function cleanLayout(l) {
+    if (!l || typeof l !== 'object') return null;
+    const pt = (a) => Array.isArray(a) && a.length === 2 && a.every(n => Number.isFinite(Number(n))) ? [Math.max(-0.5, Math.min(1.5, Number(a[0]))), Math.max(-0.5, Math.min(1.5, Number(a[1])))] : null;
+    const tasks = {};
+    if (l.tasks && typeof l.tasks === 'object') {
+        for (const k of Object.keys(l.tasks).slice(0, 12)) {
+            const t = l.tasks[k] || {};
+            const card = pt(t.card), spot = pt(t.spot);
+            if (!card || !spot) continue;
+            tasks[crewStr(k, 60)] = { label: crewStr(t.label, 60), card, spot, item: pt(t.item) };
+        }
+    }
+    const v = l.vehicle && typeof l.vehicle === 'object' && pt(l.vehicle.card) ? { type: crewStr(l.vehicle.type, 40), card: pt(l.vehicle.card) } : null;
+    const scale = Number(l.scale);
+    return { map: crewStr(l.map, 120), scale: Number.isFinite(scale) && scale > 0.3 && scale < 2 ? scale : 1, tasks, vehicle: v };
+}
+
 function cleanCrewBoard(b) {
     if (!b || typeof b !== 'object' || !b.active) return null;
     const ids = (arr) => Array.isArray(arr) ? arr.map(x => crewStr(String(x), 40)).filter(Boolean).slice(0, 12) : [];
@@ -618,6 +638,7 @@ function cleanCrewBoard(b) {
         getawayBy: who(b.getawayBy),
         crew: ids(b.crew),                                 // everyone in the heist crew
         wallySquad: !!b.wallySquad,                        // feature switch - off for launch
+        layout: cleanLayout(b.layout),
         tasks,
         updatedAt: Date.now()
     };
@@ -706,6 +727,7 @@ function crewBoardView(meId) {
             missing: b.requiredVehicle && !b.getawayBy ? crewItemHint(b.requiredVehicle) : null },
         tasksReady: ready, tasksTotal: tasks.length,
         canClaim: CREW_CLAIM_PHASES.includes(b.phase),
+        layout: b.layout || null,
         tasks
     };
     if (meId) {
