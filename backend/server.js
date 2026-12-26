@@ -1097,6 +1097,17 @@ app.get('/api/youtube-link/status', viewerReadLimit, (req, res) => {
 // so downstream code never needs to care which path got it there.
 // ============================
 function resolveIdentity(req) {
+    // TEST KEY (added 2026-12-28): lets Matt's OBS test page (heist_board_test.html) use his own
+    // real sheet without going live, since a page in OBS has no Twitch login. Only works when both
+    // TEST_PANEL_SECRET (at least 24 characters) and TEST_PANEL_USER_ID are set on Render; remove
+    // either setting to switch it off. Anyone holding the key acts as that one user, so keep it private.
+    const testKey = req.headers['x-test-panel'];
+    if (testKey && process.env.TEST_PANEL_SECRET && process.env.TEST_PANEL_USER_ID && process.env.TEST_PANEL_SECRET.length >= 24) {
+        const a = Buffer.from(String(testKey)), b = Buffer.from(process.env.TEST_PANEL_SECRET);
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return { userId: process.env.TEST_PANEL_USER_ID };
+        return { error: 'invalid_token', message: 'Invalid test key' };
+    }
+
     const ytSessionToken = req.headers['x-yt-session'];
     if (ytSessionToken) {
         const session = youtubeLinkSessions[ytSessionToken];
