@@ -1364,7 +1364,9 @@ app.post('/api/current-block', (req, res) => {
         crewCall: (crewCall && typeof crewCall === 'object') ? {
             state: crewCall.state === 'center' || crewCall.state === 'corner' ? crewCall.state : null,
             heistKey: typeof crewCall.heistKey === 'string' ? crewCall.heistKey : '',
-            corner: Array.isArray(crewCall.corner) ? crewCall.corner.slice(0, 3).map(Number) : null
+            corner: Array.isArray(crewCall.corner) ? crewCall.corner.slice(0, 3).map(Number) : null,
+            // (2026-12-27) task card spots on the board [{k: taskKey, r: [x, y, w, h]}], so the overlay can make the cards clickable
+            tasks: Array.isArray(crewCall.tasks) ? crewCall.tasks.slice(0, 12).filter(t => t && typeof t.k === 'string' && Array.isArray(t.r)).map(t => ({ k: t.k.slice(0, 60), r: t.r.slice(0, 4).map(Number) })) : []
         } : null
     };
 
