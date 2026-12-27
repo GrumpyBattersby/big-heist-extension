@@ -620,6 +620,7 @@ function cleanCrewBoard(b) {
         requiredBy: who(t.requiredBy),           // who committed the required item
         bonusBy: who(t.bonusBy),                 // an optional bonus item, if any
         odds: ODDS_WORDS.includes(t.odds) ? t.odds : null,
+        need: Number.isFinite(Number(t.need)) ? Math.round(Number(t.need)) : null,   // (2026-12-28) roll needed after skill/items, for a smooth bar
         result: ['success', 'fail', 'rolling'].includes(t.result) ? t.result : null
     })).filter(t => t.taskKey) : [];
     return {
@@ -711,6 +712,7 @@ function crewBoardView(meId) {
                 byName: t.requiredBy ? crewPerson(t.requiredBy.userId, meId).name : null, byMe: !!(t.requiredBy && t.requiredBy.userId === meId),
                 iOwn: !!meId && !t.requiredBy && crewOwns(meId, t.requiredItem) } : null,
             odds: t.odds,
+            need: t.need,
             result: t.result,
             missing
         };
