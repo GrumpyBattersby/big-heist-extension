@@ -1354,11 +1354,18 @@ app.post('/api/current-block', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { block, locations, difficultyMultiplier } = req.body;
+    const { block, locations, difficultyMultiplier, crewCall } = req.body;
     currentBlockData = {
         block: typeof block === 'string' ? block : null,
         locations: (locations && typeof locations === 'object') ? locations : {},
-        difficultyMultiplier: typeof difficultyMultiplier === 'number' ? difficultyMultiplier : 1.0
+        difficultyMultiplier: typeof difficultyMultiplier === 'number' ? difficultyMultiplier : 1.0,
+        // (2026-12-27) where the crew badge is on the heist board (middle while Cranky says "join the crew", then its corner),
+        // so the overlay can make it clickable
+        crewCall: (crewCall && typeof crewCall === 'object') ? {
+            state: crewCall.state === 'center' || crewCall.state === 'corner' ? crewCall.state : null,
+            heistKey: typeof crewCall.heistKey === 'string' ? crewCall.heistKey : '',
+            corner: Array.isArray(crewCall.corner) ? crewCall.corner.slice(0, 3).map(Number) : null
+        } : null
     };
 
     res.json({ success: true });
