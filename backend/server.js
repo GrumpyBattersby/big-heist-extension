@@ -739,7 +739,40 @@ function crewBoardView(meId) {
     return view;
 }
 
+// (2026-12-28) PRESENCE: how many viewers have the extension open right now. Every overlay polls
+// /api/crew-board and /api/my-data every few seconds, so a viewer seen in the last 60 s has it open.
+// Counted by Twitch's opaque viewer id (works even if they haven't shared their identity); Matt's
+// own test page and the broadcaster aren't counted. Streamer.bot reads the number from /api/presence.
+const presenceSeen = new Map();   // opaque id -> last seen ms
+function notePresence(req) {
+    try {
+        if (req.headers['x-test-panel']) return;
+        const h = req.headers['authorization'];
+        if (!h || !h.startsWith('Bearer ')) return;
+        const tok = h.substring(7);
+        let d = null;
+        try { d = jwt.verify(tok, Buffer.from(EXT_SECRET, 'base64'), { algorithms: ['HS256'] }); }
+        catch (e) { if (process.env.EXT_SECRET_DOBIN) { try { d = jwt.verify(tok, Buffer.from(process.env.EXT_SECRET_DOBIN, 'base64'), { algorithms: ['HS256'] }); } catch (e2) { d = null; } } }
+        if (!d || d.role === 'broadcaster') return;
+        const id = String(d.opaque_user_id || d.user_id || '');
+        if (!id) return;
+        presenceSeen.set(id, Date.now());
+        if (presenceSeen.size > 5000) for (const [k, t] of presenceSeen) if (Date.now() - t > 120000) presenceSeen.delete(k);
+    } catch (e) { }
+}
+function presenceCount(windowMs) {
+    const now = Date.now(); let n = 0, named = 0;
+    for (const [k, t] of presenceSeen) if (now - t <= windowMs) { n++; if (!k.startsWith('A')) named++; }
+    return { open: n, loggedIn: named };
+}
+app.get('/api/presence', (req, res) => {
+    if (!secretOk(req.headers['x-push-secret'], PUSH_SECRET)) return res.status(401).json({ error: 'unauthorized' });
+    res.set('Cache-Control', 'no-store');
+    res.json(Object.assign({ windowSeconds: 60 }, presenceCount(60000)));
+});
+
 app.get('/api/crew-board', viewerReadLimit, (req, res) => {
+    notePresence(req);
     res.set('Cache-Control', 'no-store');
     let meId = null;
     if (req.headers['authorization']) {
@@ -1162,6 +1195,7 @@ function resolveIdentity(req) {
 // (link-code session token) - see resolveIdentity() above for how either path is verified.
 // ============================
 app.get('/api/my-data', viewerReadLimit, (req, res) => {
+    notePresence(req);
     // This endpoint is per-viewer and personalized - caching it (whether by the browser,
     // Twitch's CDN, or any proxy in between) would serve one viewer's data to another,
     // or stale data after an update. Always disallow caching here.
