@@ -670,7 +670,14 @@ function crewPerson(uid, meId) {
     const p = store[uid] || {};
     const hasShot = !!(p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0'));
     const cc = crewChar(p);
-    if (cc) return { name: cc, mugshot: 'https://grumpybattersby.github.io/big-heist-extension/crew-characters/' + encodeURIComponent(cc + ' Panel Image') + '.png', isMe: !!meId && uid === meId };
+    if (cc) {
+        // stand-ins use their own mugshot (e.g. mugshots/203704023B.png); the real player keeps theirs; else the character's panel picture
+        const MUGS = 'https://grumpybattersby.github.io/big-heist-extension/mugshots/';
+        const pic = p.standInId ? MUGS + encodeURIComponent(p.standInId) + '.png'
+            : hasShot ? MUGS + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0')
+            : 'https://grumpybattersby.github.io/big-heist-extension/crew-characters/' + encodeURIComponent(cc + ' Panel Image') + '.png';
+        return { name: cc, mugshot: pic, isMe: !!meId && uid === meId };
+    }
     return {
         name: p.name || 'A perp',
         mugshot: hasShot ? 'https://grumpybattersby.github.io/big-heist-extension/mugshots/' + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0') : null,
