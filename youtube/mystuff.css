@@ -1,0 +1,617 @@
+
+@font-face{font-family:'Rajdhani';src:url('cb-barlow-semi-condensed-600.woff2') format('woff2')}
+@font-face{font-family:'BOO';src:url('cb-black-ops-one-400.woff2') format('woff2')}
+#ms{position:absolute;right:4px;top:0;z-index:50;width:370px;text-align:right;pointer-events:none;transform-origin:top right;font-family:Rajdhani,'Barlow Semi Condensed',Arial,sans-serif;color:#e8eef6}
+#msCap{pointer-events:auto;display:inline-block;background:#ffcc00;color:#111;font:14px BOO,Impact,sans-serif;letter-spacing:1px;padding:2px 10px 1px;border:2px solid #111;border-top:0;box-shadow:3px 3px 0 #111;transform:skew(-6deg);cursor:pointer;transition:transform .15s}
+#msCap:hover{transform:skew(-6deg) scale(1.05)}
+#msCap span{display:inline-block;transform:skew(6deg)}
+#msCap small{font:700 10px Rajdhani,Arial;margin-left:4px}
+#msSheet{text-align:left;margin-top:6px;background:#0d1118;border:3px solid #111;outline:2px solid #ffcc00;box-shadow:6px 6px 0 rgba(0,0,0,.7);color:#e8eef6;max-height:0;overflow:hidden;opacity:0;transform:translateY(-14px);transition:max-height .45s ease,opacity .3s ease,transform .45s ease}
+#ms.open #msSheet{pointer-events:auto;max-height:1040px;opacity:1;transform:none}
+.msHead{display:flex;gap:12px;align-items:center;padding:10px;background:linear-gradient(90deg,#1b2433,#0d1118);border-bottom:3px solid #ffcc00}
+.msMug{width:76px;height:76px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px #50e6ff,0 0 12px #50e6ff;background:#1c2634}
+.msMug img{width:100%;height:100%;object-fit:cover;transform:scale(1.45);transform-origin:44% 22%}
+.msName{font:22px BOO,Impact,sans-serif;color:#ffcc00;line-height:1}
+.msSub{font:600 14px Rajdhani,Arial;color:#9fb3c8;margin-top:3px}
+.msStat{display:flex;gap:10px;margin-top:5px;font:700 14px Rajdhani,Arial}
+.msStat b{color:#fff}
+.msSec{padding:8px 10px 10px}
+.msSec h4{margin:0 0 6px;font:15px BOO,Impact,sans-serif;letter-spacing:1px;color:#111;background:#ffcc00;display:inline-block;padding:2px 8px;transform:skew(-6deg)}
+.msSkills{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 14px}
+.msSk{display:flex;align-items:center;gap:6px;font:600 14px Rajdhani,Arial}
+.msSk .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msSk .bar{flex:none;width:36px;height:6px;background:#26303f;position:relative}
+.msSk .bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3ce66e,#ffd23c)}
+.msSk .v{flex:none;width:20px;text-align:right;color:#ffcc00;font-weight:700}
+.msSk.need .n{color:#50e6ff}
+.msItems{display:flex;flex-wrap:wrap;gap:5px}
+.msIt{font:600 13px Rajdhani,Arial;padding:3px 8px;border:1px solid #50e6ff;color:#cfefff;background:rgba(80,230,255,.08)}
+.msIt.used{border-color:#3ce66e;color:#3ce66e}
+.msActs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.msActs button{font:15px BOO,Impact,sans-serif;letter-spacing:.5px;padding:7px 4px;background:#1b2433;color:#ffcc00;border:2px solid #ffcc00;cursor:pointer}
+.msActs button:hover{background:#ffcc00;color:#111}
+.msTask{font:600 14px Rajdhani,Arial;color:#cfd8e3}
+.msTask b{color:#50e6ff}
+.msHint{font:600 14px Rajdhani,Arial;color:#9fb3c8;margin-bottom:8px}
+.msBig{font:20px BOO,Impact,sans-serif;color:#fff;padding:30px 4px;text-align:center;animation:msPulse 1s infinite alternate}
+@keyframes msPulse{from{opacity:.55}to{opacity:1}}
+.msList{display:flex;flex-direction:column;gap:5px}
+.msList button{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 16px Rajdhani,Arial;text-align:left;padding:7px 10px;background:#1b2433;color:#e8eef6;border:2px solid #2d3a4f;cursor:pointer}
+.msList button:hover{border-color:#ffcc00;background:#232f42}
+.msList button i{font:700 12px Rajdhani,Arial;font-style:normal;color:#111;padding:2px 6px;white-space:nowrap}
+.msBack{margin-top:10px;font:15px BOO,Impact,sans-serif;padding:6px 12px;background:#111;color:#ffcc00;border:2px solid #ffcc00;cursor:pointer}
+.msGun{display:block;font:600 14px Rajdhani,Arial;color:#ffcc00;margin-bottom:8px;cursor:pointer}
+.msTaskRow{display:flex;flex-direction:column;gap:3px}
+.msTaskRow>button:not(.msItemBtn){display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 16px Rajdhani,Arial;text-align:left;padding:7px 10px;background:#1b2433;color:#e8eef6;border:2px solid #2d3a4f;cursor:pointer}
+.msTaskRow>button:not(.msItemBtn) small{display:block;font:600 12px Rajdhani,Arial;color:#9fb3c8}
+.msTaskRow>button:not(.msItemBtn) i{font:700 12px Rajdhani,Arial;font-style:normal;color:#111;padding:2px 6px;white-space:nowrap}
+.msTaskRow>button:not(.msItemBtn):disabled{opacity:.4;cursor:not-allowed}
+.msTaskRow.mine>button:not(.msItemBtn){border-color:#3ce66e;background:#14281c}
+#ms .msList .msItemBtn{display:block;text-align:left;font:14px BOO,Impact,sans-serif;padding:6px 10px;background:#1a1d22;color:#8a929c;border:2px dashed #5a626c;cursor:pointer;margin-left:16px}
+#ms .msList .msItemBtn:hover{color:#c8ced6;border-color:#8a929c}
+#ms .msList .msItemBtn small{font:600 12px Rajdhani,Arial;color:#9fb3c8}
+#ms .msList .msItemBtn.done,#ms .msList .msItemBtn.done:hover{color:#3ce66e;border-color:#3ce66e;border-style:solid;background:#14281c}
+#ms .msList .msItemBtn:disabled{opacity:.45;cursor:not-allowed}
+.msList button.on{border-color:#ffcc00}
+.msTip{margin:8px 10px 0;padding:8px;border:3px solid #ff3c32;background:#2a0b0b;animation:msTipPulse .8s infinite alternate}
+@keyframes msTipPulse{from{box-shadow:0 0 0 rgba(255,60,50,0)}to{box-shadow:0 0 14px rgba(255,60,50,.8)}}
+.msTipT{font:16px BOO,Impact,sans-serif;color:#ff6a5a;letter-spacing:.5px}
+.msTip button{width:100%;font:16px BOO,Impact,sans-serif;padding:7px;background:#ff3c32;color:#fff;border:2px solid #111;cursor:pointer}
+.msTip button:disabled{opacity:.6}
+.msTipR{font:700 15px Rajdhani,Arial;color:#3ce66e;padding:4px 0}
+.msTipBar{height:5px;background:#3a1414;margin-top:6px}.msTipBar i{display:block;height:100%;background:#ff3c32}
+.msSecret{background:repeating-linear-gradient(135deg,#120a14 0 12px,#170d1a 12px 24px)}
+.msSecret h4{background:#b04cff!important;color:#fff!important}
+.msTest h4{background:#5a626c!important;color:#fff!important}
+.msHead.judge{background:linear-gradient(90deg,#2a2008,#0d1118);border-bottom-color:#d4a017}
+.msJudge h4{background:#d4a017!important}
+.msBtnS{font:14px BOO,Impact,sans-serif;padding:6px 10px;background:#1b2433;color:#ffcc00;border:2px solid #ffcc00;cursor:pointer;white-space:nowrap}
+.msBtnS:disabled{opacity:.5}
+.msAZ{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;margin:8px 0}
+.msAZ button{font:700 13px Rajdhani,Arial;padding:3px 0;background:#1b2433;color:#cfefff;border:1px solid #2d3a4f;cursor:pointer}
+.msAZ button.on,.msAZ button:hover{background:#ffcc00;color:#111}
+.msRec{border:2px solid #50e6ff;padding:8px;background:#0a1620}
+.msRecT{font:18px BOO,Impact,sans-serif;color:#50e6ff}.msRecT small{font:600 12px Rajdhani;color:#9fb3c8}
+.msAch{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:560px;overflow:auto}
+.msAchC{border:2px solid #2d3a4f;padding:5px 7px;background:#10151d;opacity:.55}
+.msAchC.on{opacity:1;border-color:#ffcc00}
+.msAchC b{display:block;font:14px BOO,Impact,sans-serif;color:#ffcc00}.msAchC span{font:600 12px Rajdhani,Arial;color:#9fb3c8}
+.msActs button.pick{background:#ffcc00;color:#111;cursor:default}
+.msWar h4{background:#ff3c32!important;color:#fff!important}
+.msWel h4{background:#3ce66e!important}
+.msMugPick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.msMugPick button{background:#1b2433;border:2px solid #2d3a4f;padding:8px 2px;cursor:pointer;color:#ffcc00;font:14px BOO,Impact,sans-serif}
+.msMugPick button:hover{border-color:#ffcc00}.msMugPick span{display:block;margin-top:6px}
+.msIco{width:22px;height:22px;object-fit:cover;vertical-align:middle;margin-right:5px;border:1px solid #2d3a4f;background:#0a0e14}
+.msTaskRow small .msIco{width:16px;height:16px;margin:0 3px}
+.msGuide .msIco{float:left;width:44px;height:44px;margin:0 7px 2px 0}
+#ms .msList button.msRobRow{min-height:50px;background-size:cover;background-position:center;font-size:17px;text-shadow:0 1px 3px #000}
+.msList button:disabled{opacity:.35;cursor:not-allowed}
+.msList button em{font-style:normal;color:#ffcc00}
+.msIn{width:100%;box-sizing:border-box;font:600 16px Rajdhani,Arial;padding:6px 8px;background:#0a0e14;color:#fff;border:2px solid #2d3a4f}
+.msActs button:disabled{opacity:.35;cursor:not-allowed}
+.msSt{display:inline-block;white-space:nowrap;font:13px BOO,Impact,sans-serif;letter-spacing:1px;padding:2px 8px;border:2px solid #111;cursor:pointer}
+.msSt.duty{background:#d4a017;color:#111;cursor:default}.msSt.cit{background:#3ce66e;color:#06210f}.msSt.want{background:#ff3c32;color:#fff}.msSt.cube{background:#50e6ff;color:#06202a}.msSt.ex{background:#ff9a3c;color:#2a1200}
+.msIt em{font-style:normal;color:#ffcc00}.msIt .tier{font-style:normal;color:#111;background:#ffcc00;padding:0 3px;margin-left:2px;font-size:11px}
+.msHead{position:relative}
+.msHeat{margin-left:auto;width:96px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.msHeat svg{transition:width .4s,height .4s;display:block}
+.msHeatN{font:700 13px Rajdhani,Arial;color:#ff9a3c;letter-spacing:1px}
+.msHeatN b{color:#fff}
+.msHeatT button{font:700 12px Arial;width:22px;height:18px;padding:0;margin:1px;background:#1b2433;color:#ffcc00;border:1px solid #ffcc00;cursor:pointer}
+@keyframes msFlick{from{transform:scale(1) rotate(-2deg)}to{transform:scale(1.06) rotate(2deg)}}
+.msTabs{display:flex;gap:6px;padding:8px 10px 0}
+.msTabs button{flex:1;font:15px BOO,Impact,sans-serif;letter-spacing:.5px;padding:6px 4px;background:#1b2433;color:#ffcc00;border:2px solid #ffcc00;cursor:pointer}
+.msTabs button.on{background:#ffcc00;color:#111}
+#msFrame{display:none;width:100%;height:760px;border:0;background:#000;margin-top:8px}
+
+#ms *{box-sizing:border-box}
+#msSheet{overflow-y:auto!important}
+#msToast{display:none;pointer-events:none;text-align:center;margin-top:8px;margin-left:auto;width:370px;background:#ffcc00;color:#111;font:16px BOO,Impact,sans-serif;padding:8px 10px;border:2px solid #111;box-shadow:3px 3px 0 #111}
+.msNote{margin:8px 10px 0;padding:8px;border:2px solid #ffcc00;background:#2a2008;font:700 15px Rajdhani,Arial;color:#ffe680}
+.msActs button.hot{background:#ff3c32;color:#fff;border-color:#111;animation:msTipPulse .8s infinite alternate}
+.msHead{align-items:stretch}
+.msHead .msMug{width:118px;height:138px;border-radius:0;border:3px solid #111;box-shadow:0 0 0 2px #ffcc00,5px 5px 0 #111;transform:rotate(-2.5deg);flex:none;margin:2px 4px 2px 2px;background:#1c2634}
+.msHead .msMug img{transform:none;object-position:50% 15%}
+.msHead>div:nth-child(2){display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0}
+.msHead .msHeat{width:78px;flex:none}
+.msHead .msName{font-size:24px}
+.msStat{flex-wrap:wrap}
+.msCrew{float:right;width:48px;height:48px;object-fit:contain;margin:0 0 0 6px;filter:drop-shadow(2px 2px 0 #111)}
+.msCube{padding:14px 10px 10px;text-align:center;background:repeating-linear-gradient(0deg,#0b1a24 0 6px,#0e2230 6px 12px)}
+.msCube img{width:170px;display:block;margin:0 auto 6px}
+.msCubeT{font:28px BOO,Impact,sans-serif;color:#50e6ff;letter-spacing:2px}
+.msCubeC{font:40px BOO,Impact,sans-serif;color:#fff;margin:2px 0 8px}
+/* (2026-12-27) mugshot fills the whole top section as a background */
+.msHead{position:relative;min-height:168px;overflow:hidden;align-items:flex-end!important;padding:12px!important}
+.msHead .msMug{position:absolute!important;inset:0;width:auto!important;height:auto!important;transform:none!important;border:0!important;box-shadow:none!important;margin:0!important;border-radius:0!important;z-index:0}
+.msHead .msMug img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:none!important}
+.msHead .msMug::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,17,24,.9) 0%,rgba(13,17,24,.5) 50%,rgba(13,17,24,.1) 100%),linear-gradient(0deg,rgba(13,17,24,.9) 0%,rgba(13,17,24,0) 65%)}
+.msHead>div:not(.msMug),.msHead>.msHeat{position:relative;z-index:1}
+.msHead .msName{text-shadow:2px 2px 0 #111,0 0 6px #000}
+.msHead .msStat{text-shadow:1px 1px 2px #000}
+
+@font-face{font-family:'Orbitron';font-weight:400 600;src:url('orbitron-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Orbitron';font-weight:700 900;src:url('orbitron-latin-800-normal.woff2') format('woff2')}
+/* (2026-12-27) Orbitron everywhere */
+#ms,#ms *{font-family:'Orbitron',sans-serif!important;letter-spacing:0!important}
+#ms .msSk,#ms .msHint,#ms .msTask,#ms .msIt,#ms .msList button,#ms .msTaskRow>button{font-size:12px!important}
+#ms .msSk .n{font-size:11px!important}
+#ms .msName{font-size:20px!important}
+#ms .msActs button,#ms .msTabs button{font-size:12px!important;font-weight:700!important}
+#ms h4{font-size:12px!important;font-weight:800!important}
+#msCap{font-weight:800!important}
+/* Big Heist section with a picture behind it, like the mugshot header */
+.msHeistCard{position:relative;margin:8px 10px 0;min-height:150px;border:3px solid #111;outline:2px solid #ffcc00;background:#0d1118 center/cover no-repeat;overflow:hidden}
+.msHeistCard::before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(13,17,24,.95) 0%,rgba(13,17,24,.55) 55%,rgba(13,17,24,.25) 100%)}
+.msHeistCard h4{font:15px BOO,Impact,sans-serif;color:#111;background:#ffcc00;display:inline-block;padding:2px 8px;transform:skew(-6deg)}
+.msHeistCard>*{position:relative;z-index:1}
+.msHeistCard h4{margin:8px 8px 0!important}
+.msHeistCard .msHN{font:800 16px Orbitron,sans-serif;color:#ffcc00;margin:6px 8px 2px;text-shadow:2px 2px 0 #111}
+.msHeistCard .msTask{margin:0 8px;text-shadow:1px 1px 2px #000}
+.msHeistCard .msHI{display:flex;flex-wrap:wrap;gap:4px;margin:6px 8px}
+.msHeistCard .msHI span{font-size:11px!important;padding:2px 6px;background:rgba(10,14,20,.8);border:1px solid #5a626c;color:#9fb3c8}
+.msHeistCard .msHI span.ok{border-color:#3ce66e;color:#3ce66e}
+.msHeistCard .msActs{margin:6px 8px 8px}
+/* iso-cube: mugshot in the cube's TV, countdown in its three boxes */
+.msCubeArt{position:relative;width:250px;margin:0 auto 6px}
+.msCubeArt>img.cube{width:100%;display:block}
+.msCubeArt .tv{position:absolute;left:48.4%;top:35.4%;width:25.8%;height:28.6%}
+.msCubeArt .tv img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;filter:drop-shadow(0 0 4px rgba(150,230,255,.45))}
+.msCubeArt .tv img.mugfb{object-fit:cover;object-position:50% 15%;clip-path:inset(11.6% 3.8% 11.3% 1.5% round 8%);filter:saturate(.3) sepia(.4) hue-rotate(150deg) brightness(1.05)}
+
+@font-face{font-family:'DSEG7';src:url('dseg7-bold.woff2') format('woff2')}
+.msCubeArt .nm{position:absolute;left:calc(49.6% - 6px);top:calc(22.6% + 6px);width:calc(24.4% + 6px);height:6.4%;overflow:hidden;display:flex;align-items:center;transform:rotate(7.65deg);transform-origin:50% 50%}
+.msCubeArt .nmIn{display:flex;white-space:nowrap;animation:msNmScroll linear infinite}
+.msCubeArt .nmIn span{font:15px BOO,sans-serif;color:#2e3e2b;padding-right:1.6em}
+@keyframes msNmScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.msCubeArt .dg{position:absolute;height:9.1%;display:flex;align-items:center;justify-content:space-around;font:17px DSEG7,monospace!important;color:#f4f8ff!important;-webkit-text-stroke:1px #000;paint-order:stroke fill;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 0 6px rgba(255,255,255,.35);transform-origin:0 0}
+.msCubeArt .dgH{left:calc(45.8% - 2px);top:calc(71.6% + 3px);width:10.8%;transform:rotate(-5deg);font-size:15px!important}
+.msCubeArt .dgM{left:calc(58.7% - 2px);top:calc(70.7% + 1px);width:7.7%;transform:rotate(-4.3deg);font-size:14px!important}
+.msCubeArt .dgS{left:calc(68.2% - 2px);top:calc(69.9% + 1px);width:7.5%;transform:rotate(-4.8deg);font-size:13px!important}
+.msCubeArt{width:340px!important;zoom:1.2}.msCube{padding:10px!important}
+
+.msHeistTop{min-height:170px;margin-top:10px;display:flex;flex-direction:column;align-items:flex-start}
+.msHeistTop .msHN{margin-top:auto!important;font-size:18px!important}
+.msActs.msSmall{display:flex!important;justify-content:flex-end;margin:6px 8px 8px;align-self:flex-end}
+.msActs.msSmall button{width:auto!important;padding:4px 10px!important;font-size:10px!important}
+
+#ms.cubed #msSheet{background:none!important;border:0!important;outline:0!important;box-shadow:none!important}
+#ms.cubed .msCube{background:none!important;padding:0!important}
+#ms.cubed .msCubeArt{cursor:pointer;filter:drop-shadow(-16px 20px 18px rgba(0,0,0,.9)) drop-shadow(0 0 30px rgba(0,0,0,.75))}
+#ms:not(.cubed) #msSheet{box-shadow:-18px 22px 30px 6px rgba(0,0,0,.9),0 0 40px 10px rgba(0,0,0,.55)!important}
+
+/* (2026-12-27) Jean's own box, slides out from under the sheet (to its left), Jean fills the background */
+#ms.open #msSheet{transition:max-height .9s ease,opacity .6s ease,transform .9s ease!important}
+#msJean{display:none;position:absolute;right:calc(100% - 20px);top:30px;width:340px;max-height:1020px;text-align:left;pointer-events:auto;overflow:hidden;z-index:-1;background:#0d1118;border:3px solid #111;outline:2px solid #ffcc00;box-shadow:-18px 22px 30px 6px rgba(0,0,0,.9),0 0 40px 10px rgba(0,0,0,.55)}
+#ms.open.jean #msJean{display:block;animation:msJeanOut .8s cubic-bezier(.2,.8,.3,1) both}
+@keyframes msJeanOut{from{transform:translateX(360px);opacity:.4}to{transform:translateX(-34px);opacity:1}}
+#msJean .msJeanBg{position:absolute;left:0;right:0;top:0;height:560px;background-size:cover;background-position:50% 0;z-index:0}
+#msJean .msJeanBg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,17,24,0) 0,rgba(13,17,24,0) 300px,rgba(13,17,24,.75) 420px,#0d1118 560px)}
+#msJean .msJeanBody{position:relative;z-index:1;padding-top:360px;max-height:1020px;overflow-y:auto}
+#msJean .msSec h4{text-shadow:0 2px 6px #000}
+#msJean .msHint,#msJean .msBig{text-shadow:0 1px 4px #000}
+#msJean .msJeanX{position:absolute;right:6px;top:6px;z-index:2;width:30px;height:30px;padding:0;font:900 20px Arial,sans-serif;line-height:26px;color:#111;background:#ffcc00;border:2px solid #111;box-shadow:2px 2px 0 #111;cursor:pointer}
+#msJean .msJeanAngry h4{color:#ff4d4d}
+#msJean:has(.msJeanAngry) .msJeanBg{filter:sepia(1) hue-rotate(-40deg) saturate(3) brightness(.7)}
+#msToast.inJean{position:absolute;right:calc(100% + 20px);top:44px;width:320px;margin:0;z-index:5}
+#ms.open.jean.jeanClosing #msJean{pointer-events:none;animation:msJeanBack .7s cubic-bezier(.5,0,.8,.4) both}
+@keyframes msJeanBack{from{transform:translateX(-34px);opacity:1}to{transform:translateX(360px);opacity:.4}}
+#msJean{min-height:600px}
+/* (2026-12-27) Jean slides out from under the sheet, then steps in front of it, overlapping its edge; reverse on close */
+#ms.open.jean #msJean{animation:msJeanOut2 1s cubic-bezier(.3,.7,.3,1) both}
+@keyframes msJeanOut2{0%{transform:translateX(360px);opacity:.4;z-index:-1}55%{transform:translateX(-70px);opacity:1;z-index:-1}56%{z-index:3}100%{transform:translateX(0);opacity:1;z-index:3}}
+#ms.open.jean.jeanClosing #msJean{animation:msJeanBack2 .8s cubic-bezier(.5,0,.7,.4) both}
+@keyframes msJeanBack2{0%{transform:translateX(0);opacity:1;z-index:3}40%{transform:translateX(-70px);z-index:3}41%{z-index:-1}100%{transform:translateX(360px);opacity:.4;z-index:-1}}
+/* (2026-12-27) My Stuff tab hangs off the bottom of the sheet; the sheet unrolls downward from the top */
+#ms{display:flex;flex-direction:column;align-items:flex-end}
+#ms #msSheet{order:1;margin-top:0;opacity:1;transform:none;transition:max-height 1s ease!important;align-self:stretch}
+#ms #msCap{order:2;align-self:flex-end;margin-right:10px}
+#ms #msToast{order:3}
+#ms:not(.open) #msSheet{box-shadow:none!important}
+#msJean{top:0}
+/* (2026-12-27) the sheet is fully built and slides down as one piece (margin-top set in place()), tab attached underneath */
+#ms #msSheet{transition:none!important;max-height:none}
+#ms.ready #msSheet{transition:margin-top 1.1s cubic-bezier(.45,0,.55,1)!important}
+/* tab hangs just below the sheet's yellow outline, not over it */
+#ms #msCap{margin-top:1px}
+/* (2026-12-27) floating panel: whole sheet visible when down; tab overlaps the yellow bottom line by 1px; outline hidden while tucked away */
+#ms:not(.open) #msSheet{outline-color:transparent}
+#msJean{top:16px}
+/* (2026-12-27) Jean's words in the dark space at the top, his picture below them, buttons underneath */
+#msJean .msJeanSay{position:relative;z-index:1;padding:12px 44px 6px 12px;background:#0d1118}
+#msJean .msJeanSay .msBig{padding:6px 2px!important}
+#msJean .msJeanBg{position:relative;top:auto;left:auto;right:auto;height:330px;z-index:0}
+#msJean .msJeanBg::after{background:linear-gradient(180deg,#0d1118 0,rgba(13,17,24,0) 50px,rgba(13,17,24,0) 250px,#0d1118 330px)}
+#msJean .msJeanBody{padding-top:0;margin-top:-30px}
+#msJean .msJeanBody .msSec:empty{display:none}
+#msJean:has(.msJeanSay.msJeanAngry) .msJeanBg{filter:sepia(1) hue-rotate(-40deg) saturate(3) brightness(.7)}
+#msJean .msJeanSay{padding-top:32px}
+/* Jean stays put: the talking area is always the same height, so his picture never jumps */
+#msJean .msJeanSay{min-height:175px;box-sizing:border-box}
+/* let the cube shadow spill out instead of being cut off square */
+#ms.cubed #msSheet,#ms.cubed #msMe,#ms.cubed .msCube{overflow:visible!important}
+/* tab sits above the cube shadow */
+#ms #msCap{position:relative;z-index:6}
+/* arrow flips up when the sheet is down */
+#ms #msCap small{display:inline-block;transition:transform .4s}
+#ms.open #msCap small{transform:rotate(180deg)}
+/* (2026-12-27) going into the cube: UH-OH flashes over the sheet, then the cube crashes down */
+#ms.uhoh #msSheet::after{content:"UH-OH...";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 64px Orbitron,Impact,sans-serif;color:#ff3b3b;-webkit-text-stroke:3px #2a0000;text-shadow:0 0 18px #ff0000,4px 4px 0 #000;background:rgba(40,0,0,.55);animation:msUhoh .5s ease-out both;z-index:20;pointer-events:none}
+#ms.uhoh #msSheet{position:relative;animation:msShake .4s .1s 2}
+@keyframes msUhoh{from{transform:scale(2.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes msShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+#ms.crash #msSheet{animation:msCrash 1.1s cubic-bezier(.3,0,.7,1) both}
+@keyframes msCrash{0%{transform:translateY(-900px)}45%{transform:translateY(0)}55%{transform:translateY(-28px) rotate(-1.5deg)}65%{transform:translateY(0)}72%{transform:translateY(-8px) rotate(.8deg)}80%,100%{transform:translateY(0)}}
+#ms.crash #msCap{animation:msCrash 1.1s cubic-bezier(.3,0,.7,1) both}
+/* new citizen header: Mega-City skyline behind it */
+#ms .msHead.msNewCit{background-size:cover;background-position:50% 55%;min-height:260px;padding-bottom:14px;display:flex;align-items:flex-end}
+#ms .msHead.msNewCit .msName,#ms .msHead.msNewCit .msSub{text-shadow:0 2px 6px #000}
+/* no scrollbar flash during the UH-OH (the zooming text was overflowing the sheet) */
+#ms.uhoh #msSheet,#ms.uhoh #msMe{overflow:hidden!important}
+#msSheet::-webkit-scrollbar,#msJean .msJeanBody::-webkit-scrollbar{width:0;height:0}
+#msSheet,#msJean .msJeanBody{scrollbar-width:none}
+/* (2026-12-27) bigger "New citizen" over the city */
+#ms .msHead.msNewCit .msName{font-size:28px!important}
+/* (2026-12-27) robbery difficulty: a little tab sitting on the bottom edge of each job (like the My Stuff tab), so it reads as a label, not a button */
+#ms .msList button.msRobRow{position:relative}
+#ms .msList button.msRobRow i{position:absolute;bottom:0;right:10px;text-shadow:none;font-size:9px!important;line-height:1;padding:4px 10px 3px;border-radius:6px 6px 0 0;letter-spacing:.5px!important;box-shadow:none}
+/* (2026-12-27) robbery picture fills the background of the job as it plays out */
+#ms .msSec.msRobBg{background-size:cover;background-position:center;min-height:230px}
+#ms .msSec.msRobBg .msBig,#ms .msSec.msRobBg .msHint,#ms .msSec.msRobBg h4{text-shadow:1px 1px 0 #000,0 0 6px #000}
+/* (2026-12-27) suggestions under ASK JEAN TO FIND */
+#ms .msSug{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#ms .msSug button{background:#1b2433;color:#ffcc00;border:1px solid #ffcc00;padding:3px 8px;font-size:11px!important;cursor:pointer}
+#ms .msSug button:hover{background:#ffcc00;color:#111}
+/* (2026-12-27) crime panels: no picture = plain dark space; graffiti panel gets extra room under the buttons */
+#msJean .msJeanBg.msNoPic{background:#0d1118}
+#msJean .msJeanBody .msSec:has([data-graf]){padding-bottom:70px}
+/* (2026-12-27) in hiding */
+#ms .msSec.msHiding{background:repeating-linear-gradient(135deg,#0d1118 0 10px,#101824 10px 20px)}
+#ms .msSec.msHiding h4{color:#111}
+/* (2026-12-27) your graffiti tag: your Twitch picture sprayed on the wall of the current place */
+#msJean .msJeanBg{position:relative}
+#msJean .msTagArt{position:absolute;left:50%;top:48%;width:46%;transform:translate(-50%,-50%) rotate(-8deg);border-radius:50%;mix-blend-mode:hard-light;opacity:.85;filter:saturate(1.6) contrast(1.3);-webkit-mask-image:radial-gradient(circle,#000 55%,transparent 72%);mask-image:radial-gradient(circle,#000 55%,transparent 72%)}
+#ms .msHiding .msLowList{font-size:13px;line-height:1.55;margin:4px 2px 6px;color:#dfe7f0}
+#ms .msHiding .msLowHeat{font:13px BOO,Impact,sans-serif;letter-spacing:1px;color:#ffcc00;margin:2px}
+/* (2026-12-27) heat coming down: dots that keep counting up while you hide */
+#ms .msHiding .msCool{color:#9fb3c8;font:12px Arial,sans-serif;letter-spacing:0;margin-left:6px}
+#ms .msHiding .msDots{display:inline-block;width:1.4em;text-align:left}
+#ms .msHiding .msDots::after{content:"";animation:msDots 2.4s steps(1,end) infinite}
+@keyframes msDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+/* (2026-12-27) top-list panels: choices first, picture underneath and not covered */
+#msJean .msJeanBody.msTopBody{margin-top:0;max-height:none;overflow:visible}
+#msJean .msTopBody .msSec{padding-bottom:6px}
+#msJean .msJeanBody.msTopBody .msSec:has([data-graf]){padding-bottom:6px}
+#msJean .msJeanBg.msBelow{height:340px;background-position:50% 25%}
+#msJean .msJeanBg.msBelow::after{background:linear-gradient(180deg,#0d1118 0,rgba(13,17,24,0) 26px,rgba(13,17,24,0) 300px,#0d1118 340px)}
+#msJean:has(.msTopBody) .msJeanSay{min-height:0}
+/* no scroll bars on the achievements / item guide lists */
+.msAch{scrollbar-width:none}
+.msAch::-webkit-scrollbar{width:0;height:0}
+#msJean .msAch{max-height:none;overflow:visible}
+/* long lists (achievements, item guide) scroll with the mouse wheel - no scroll bar shown */
+#msJean:has(.msTopBody){overflow-y:auto;scrollbar-width:none}
+#msJean:has(.msTopBody)::-webkit-scrollbar{width:0;height:0}
+/* (2026-12-27) movable tab: bottom position opens the sheet upwards */
+#ms.msBottom{flex-direction:column-reverse;transform-origin:bottom right}
+#ms.msBottom #msCap{border-top:2px solid #111;border-bottom:0;margin-top:0;margin-bottom:1px}
+#ms.msBottom #msCap small{transform:rotate(180deg)}
+#ms.msBottom.open #msCap small{transform:none}
+#ms.msBottom #msJean{top:auto;bottom:30px}
+#ms.msDragging #msCap{cursor:grabbing;transform:skew(-6deg) scale(1.12);box-shadow:5px 5px 0 #111,0 0 14px #ffcc00}
+#ms.msDragging,#ms.msDragging *{user-select:none}
+/* (2026-12-27) a little room under the Big Heist card at the bottom of the sheet */
+#ms .msHeistCard{margin-bottom:14px!important}
+/* (2026-12-27) bottom position: slide up from the bottom the same way it slides down from the top */
+#ms.ready #msSheet{transition:margin-top 1.1s cubic-bezier(.45,0,.55,1),margin-bottom 1.1s cubic-bezier(.45,0,.55,1)!important}
+#ms.msDragging #msSheet{transition:none!important}
+#ms .msPlaceBg{background-size:cover;background-position:center}
+/* (2026-12-27) tag looks like the OBS graffiti: picture sprayed through the paint-splat shape, punchy colours, pink glow */
+#msJean .msTagWrap{position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(-8deg);filter:drop-shadow(0 0 4px #ff5aff) drop-shadow(0 0 10px rgba(255,90,255,.6))}
+#msJean .msTagWrap .msTagArt{position:static;left:auto;top:auto;width:100%;height:100%;transform:none;border-radius:0;object-fit:cover;mix-blend-mode:normal;opacity:1;filter:url(#msTagLines) contrast(1.35) saturate(1.6);-webkit-mask-image:url(tag-mask.png);mask-image:url(tag-mask.png);-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
+/* (2026-12-27) tag = the blue paint splat, with the picture's edges (find edges) laid over it in overlay mode, like OBS */
+#msJean .msTagWrap .msTagArt{filter:none!important;mix-blend-mode:normal!important;-webkit-mask-image:none!important;mask-image:none!important;object-fit:contain!important}
+/* (2026-12-27) side-panel picture runs all the way to the bottom of the panel, anchored at the bottom and reaching up */
+#ms.open.jean #msJean:has(.msTopBody){display:flex;flex-direction:column}
+#msJean:has(.msTopBody) .msJeanBg.msBelow{flex:1 1 auto;min-height:340px;height:auto;background-position:50% 100%}
+#msJean:has(.msTopBody) .msJeanBg.msBelow::after{background:linear-gradient(180deg,#0d1118 0,rgba(13,17,24,0) 40px)}
+/* (2026-12-27) darker tag lines with a see-through black outline so they stand out on any wall */
+#msJean .msTagWrap{filter:drop-shadow(1px 0 0 rgba(0,0,0,.6)) drop-shadow(-1px 0 0 rgba(0,0,0,.6)) drop-shadow(0 1px 0 rgba(0,0,0,.6)) drop-shadow(0 -1px 0 rgba(0,0,0,.6)) drop-shadow(0 0 6px rgba(255,60,255,.45))}
+/* (2026-12-27) brighter, slightly bigger iso-cube countdown numbers */
+
+
+#msJean:has(.msJeanUpset) .msJeanBg{filter:none!important}
+#ms .msList button.msRobRow span{text-shadow:1.5px 1.5px 0 #000,-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,0 1.5px 0 #000,0 -1.5px 0 #000,1.5px 0 0 #000,-1.5px 0 0 #000,0 0 6px #000}
+#msJean .msAch{margin-top:16px}
+#msAchBan{position:fixed;left:50%;top:18%;transform:translate(-50%,-20px) scale(.9);opacity:0;pointer-events:none;z-index:99999;min-width:300px;max-width:440px;padding:12px 22px 14px;text-align:center;background:#0d1118;border:3px solid #ffcc00;box-shadow:0 0 0 2px #000,0 0 28px rgba(255,204,0,.55),0 12px 30px rgba(0,0,0,.8);transition:opacity .35s,transform .35s}
+#msAchBan.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#msAchBan .t{font:13px BOO,Impact,sans-serif;letter-spacing:2px;color:#ffcc00}
+#msAchBan .n{font:26px BOO,Impact,sans-serif;color:#fff;text-shadow:2px 2px 0 #000;margin-top:2px}
+#msAchBan .d{font:600 14px Rajdhani,Arial,sans-serif;color:#9fb3c8;margin-top:2px}
+#msVoteHit{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;z-index:40;display:none}
+#msVoteHit>div{position:absolute;pointer-events:auto;cursor:pointer!important}
+#msVoteIcon,#msCrewIcon,#msTaskIcon{position:fixed;display:none;z-index:99998;pointer-events:none;padding:5px 12px;font:16px BOO,Impact,sans-serif;letter-spacing:1px;color:#0d1118;background:#ffcc00;border:2px solid #000;border-radius:20px;box-shadow:0 3px 10px rgba(0,0,0,.6);white-space:nowrap}
+#msVoteIcon.on,#msCrewIcon.on,#msTaskIcon.on{background:#3ce66e}
+#msVoteIcon.pend,#msCrewIcon.pend,#msTaskIcon.pend{background:#ffcc00}
+#msVoteIcon .msDots,#msCrewIcon .msDots,#msTaskIcon .msDots{display:inline-block;width:1.4em;text-align:left}
+#msVoteIcon .msDots::after,#msCrewIcon .msDots::after,#msTaskIcon .msDots::after{content:"";animation:msDots 1.2s steps(1,end) infinite}
+#msCrewHit{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;z-index:41;display:none}
+#msCrewHit>div{position:absolute;pointer-events:auto;cursor:pointer}
+
+/* (2026-12-27) Big Heist side panel: heist picture behind everything, task buttons almost see-through, difficulty as a little tab like the robberies */
+#msJean .msJeanBody.msHeistBody{background-size:cover;background-position:center top;min-height:100%;padding-bottom:10px}
+#msJean .msHeistBody .msSec{background:transparent}
+#msJean .msHeistBody .msHeistTop{background-color:transparent}
+#msJean .msHeistBody .msTaskRow>button:not(.msItemBtn){position:relative;min-height:46px;background:rgba(14,20,30,.28);border-color:rgba(160,190,220,.35);text-shadow:0 1px 3px #000,0 0 6px #000;padding-bottom:14px}
+#msJean .msHeistBody .msTaskRow>button:not(.msItemBtn):hover{background:rgba(14,20,30,.45);border-color:#ffcc00}
+#msJean .msHeistBody .msTaskRow.mine>button:not(.msItemBtn){background:rgba(20,40,28,.45);border-color:#3ce66e}
+#msJean .msHeistBody .msTaskRow>button:not(.msItemBtn) i{position:absolute;bottom:0;right:10px;text-shadow:none;font-size:9px!important;line-height:1;padding:4px 10px 3px;border-radius:6px 6px 0 0;letter-spacing:.5px!important;box-shadow:none}
+#msJean .msHeistBody .msTaskRow>button:not(.msItemBtn) small{color:#d8e4ee}
+#msJean .msHeistBody .msItemBtn{background:rgba(14,20,30,.4)}
+#msJean .msHeistBody .msHint,#msJean .msHeistBody .msHN,#msJean .msHeistBody .msTask,#msJean .msHeistBody h4{text-shadow:1px 1px 0 #000,0 0 6px #000}
+#msTaskHit{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;z-index:40;display:none}
+#msTaskHit>div{position:absolute;pointer-events:auto;cursor:pointer}
+
+/* (2026-12-27) board items: hover menu next to a task's item picture */
+#msItemMenu{position:fixed;display:none;z-index:99999;padding:6px;background:#0d1118;border:2px solid #ffcc00;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.7);min-width:180px}
+#msItemMenu button{display:block;width:100%;margin:3px 0;padding:6px 12px;font:15px BOO,Impact,sans-serif;letter-spacing:1px;color:#0d1118;background:#ffcc00;border:2px solid #000;border-radius:16px;cursor:pointer;white-space:nowrap;text-align:left}
+#msItemMenu button:hover{background:#3ce66e}
+#msItemMenu button[data-irem]{background:#3ce66e}
+#msItemMenu button[data-irem]:hover{background:#ff6b5a}
+#msItemMenu .n{padding:5px 10px;font:15px BOO,Impact,sans-serif;letter-spacing:1px;color:#ffcc00;white-space:nowrap}
+#msItemMenu .msDots{display:inline-block;width:1.4em;text-align:left}
+#msItemMenu .msDots::after{content:"";animation:msDots 1.2s steps(1,end) infinite}
+
+/* (2026-12-28) name tab stays on one line */
+#ms #msCap{white-space:nowrap;max-width:none}
+/* (2026-12-28) judge: the place fills the whole sheet, the judge sits over it */
+#ms.msJudgeBg #msSheet{background-color:#0d1118;background-size:cover;background-position:center}
+#ms.msJudgeBg .msHead.judge{background:transparent!important}
+#ms.msJudgeBg .msSec{background-color:transparent}
+/* (2026-12-28) the Crime Board opens as a big window over the video, not the whole screen */
+#cb{pointer-events:auto;inset:20px 104px 31px 104px!important;height:auto!important;border:3px solid #111;outline:2px solid #ffcc00;box-shadow:0 0 40px 10px rgba(0,0,0,.8);z-index:200}
+#ms.msJudgeBg .msHead.judge .msMug{background:transparent!important}
+#ms.msJudgeBg .msHead.judge .msMug::after{background:linear-gradient(90deg,rgba(13,17,24,.55) 0%,rgba(13,17,24,0) 55%)!important}
+/* (2026-12-28) the tab never reaches past the sheet, so it never covers a panel that slides out to the left */
+#ms #msCap{max-width:calc(100% - 34px);box-sizing:border-box}
+#ms #msCap span{display:inline-flex;max-width:100%;align-items:baseline}
+#ms #msCapTxt{min-width:0;overflow:hidden;white-space:nowrap}
+#ms #msCapTxt .msMq{display:inline-block;font-style:normal}
+#ms #msCapTxt.msScroll .msMq{animation:msMq var(--mqt,8s) ease-in-out infinite}
+@keyframes msMq{0%,15%{transform:translateX(0)}45%,60%{transform:translateX(var(--mq,0))}90%,100%{transform:translateX(0)}}
+#ms #msCap small{flex:none}
+/* (2026-12-28) sheet dragged over to the left: side panels slide out to the right instead */
+#ms.msPanelRight #msJean{right:auto;left:calc(100% - 20px)}
+#ms.msPanelRight.open.jean #msJean{animation:msJeanOutR 1s cubic-bezier(.3,.7,.3,1) both}
+#ms.msPanelRight.open.jean.jeanClosing #msJean{animation:msJeanBackR .8s cubic-bezier(.5,0,.7,.4) both}
+@keyframes msJeanOutR{0%{transform:translateX(-360px);opacity:.4;z-index:-1}55%{transform:translateX(70px);opacity:1;z-index:-1}56%{z-index:3}100%{transform:translateX(0);opacity:1;z-index:3}}
+@keyframes msJeanBackR{0%{transform:translateX(0);opacity:1;z-index:3}40%{transform:translateX(70px);z-index:3}41%{z-index:-1}100%{transform:translateX(-360px);opacity:.4;z-index:-1}}
+#ms.msPanelRight #msCap{margin-right:34px!important}
+/* (2026-12-28) M.A.C. record pictures are small full-length cut-outs: show the whole person at a sensible size, no stretching, no dark fade over their head */
+#ms.msMacRec #msJean .msJeanBg{height:696px;background-size:contain;background-position:50% 2px;background-repeat:no-repeat;background-color:#0d1118}
+#ms.msMacRec #msJean .msJeanBg::after{background:linear-gradient(180deg,rgba(13,17,24,0) 0,rgba(13,17,24,0) 236px,rgba(13,17,24,.25) 360px,rgba(13,17,24,.45) 640px,#0d1118 696px)}
+/* (2026-12-28) M.A.C. record: keep the dark blue box, lose the neon blue border */
+#ms .msRec,#msJean .msRec{border:0!important}
+/* (2026-12-28) M.A.C. places are wide pictures: fit the panel's width */
+#ms.msMacRec.msMacPlace #msJean .msJeanBg{height:192px;background-size:100% auto;background-position:50% 0}
+#ms.msMacRec.msMacPlace #msJean .msJeanBg::after{background:linear-gradient(180deg,rgba(13,17,24,0) 0,rgba(13,17,24,0) 160px,#0d1118 192px)}
+/* (2026-12-28) M.A.C.: no tall empty header above the picture */
+#ms.msMacRec #msJean .msJeanSay{min-height:0!important}
+/* (2026-12-28) person picture at double size, but the details still start where they did: they sit over the lower half of the picture */
+#ms.msMacRec:not(.msMacPlace) #msJean .msJeanBg{margin-bottom:-460px}
+#ms.msMacRec #msJean .msJeanBody{position:relative;z-index:1}
+#ms.msMacRec:not(.msMacPlace) #msJean .msRec{background:rgba(10,22,32,.5)}
+/* (2026-12-28) M.A.C. headings in the side panel: bright yellow on black, easier to read */
+#msJean .msJudge h4{background:#0d1118!important;color:#ffcc00!important;border:2px solid #ffcc00;text-shadow:none!important}
+/* (2026-12-28) a M.A.C. record name looks like the name on the sheet (Judge Burnsyde style): big yellow text, no box */
+#ms.msMacRec #msJean .msJudge h4{background:none!important;border:0!important;transform:none!important;padding:0!important;font:800 20px Orbitron,sans-serif!important;color:#ffcc00!important;letter-spacing:0!important;text-shadow:2px 2px 0 #111,0 0 6px #000!important}
+/* (2026-12-28) M.A.C. record: compact name strip, then the picture */
+#ms.msMacRec #msJean .msJeanSay{padding:10px 44px 4px 12px!important}  /* name on top, picture straight under it; the details move down with the picture */
+/* (2026-12-28) long M.A.C. records (Bill Finger) scroll with the mouse wheel instead of running off the screen; text size unchanged */
+#ms.msMacRec #msJean{max-height:1000px!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:none}
+#ms.msMacRec #msJean::-webkit-scrollbar{width:0;height:0}
+#ms.msMacRec #msJean .msJeanBody{max-height:none!important;overflow:visible!important}
+/* (2026-12-28) back arrow points towards the sheet: right normally, left when the panel slides out to the right */
+#ms.msPanelRight #msJean .msBackArr{transform:scaleX(-1)}
+
+/* (2026-12-28) M.A.C. results / A to Z: list starts at the top, Sector House shows through */
+#ms.msMacList #msJean .msJeanBody,#ms.msMacList #msJean .msJeanSay{position:relative;z-index:1}
+#ms.msMacList #msJean .msJeanSay{min-height:0!important}
+#ms.msMacList #msJean .msList button,#ms.msMacList #msJean .msAZ button{background:rgba(13,20,30,.45)!important;border-color:rgba(80,230,255,.35)!important;backdrop-filter:blur(1px)}
+#ms.msMacList #msJean .msList button:hover,#ms.msMacList #msJean .msAZ button:hover{background:rgba(35,47,66,.65)!important;border-color:#ffcc00!important}
+
+/* (2026-12-28) Sector House stays the same size on the M.A.C. home, A to Z, results and loading pages */
+#ms.msMacHome #msJean .msJeanBg.msBelow{position:absolute!important;left:0;right:0;bottom:0;top:auto;height:340px!important;min-height:0!important;flex:none!important;margin:0!important;background-size:cover;background-position:50% 100%;z-index:0;pointer-events:none}  /* behind the buttons, takes no space */
+#ms.msMacHome #msJean .msJeanBody,#ms.msMacHome #msJean .msJeanSay{position:relative;z-index:1}
+#ms.msMacTop #msJean .msJeanX{display:none}  /* M.A.C. home: LOG OFF M.A.C. closes it */
+#ms.msMacHome #msJean{min-height:600px}
+
+/* (2026-12-28) M.A.C. home: no cross, so the M.A.C. heading moves right up to the top and is bigger */
+#ms.msMacTop #msJean .msJeanSay{padding:8px 12px 6px 12px!important}
+#ms.msMacTop #msJean .msJeanSay .msJudge h4,#ms.msMacTop #msJean .msJeanSay h4{font-size:33px!important;line-height:1.1!important;padding:4px 12px!important}
+#ms.msMacTop #msJean .msJeanSay h4{border:0!important;background:none!important;box-shadow:none!important;outline:0!important;padding:2px 0!important;transform:none!important}  /* no border round M.A.C. */
+
+/* (2026-12-28) Crime Board fits inside 1080p (the board's own height:100% was pushing it off the bottom) and grows out from behind the sheet */
+#cb.cbFly{animation:cbFly .7s cubic-bezier(.2,.8,.25,1) both}
+@keyframes cbFly{0%{transform:scale(.12);opacity:.2;z-index:40}50%{z-index:40}55%{z-index:200}100%{transform:none;opacity:1;z-index:200}}
+
+/* (2026-12-28) Crime Board skinned to match the My Stuff / M.A.C. panels (functionality untouched) */
+#cb,#cb.market{color-scheme:dark;--sky:#ffcc00!important;--surface:#141b26!important;--raised:#1b2433!important;--field:#0d1118!important;--line:#2d3a4f!important;--ink:#000!important;--paper:#e8eef6!important;--fg:#e8eef6!important;--muted:#9fb3c8!important;--caption:#0d1118!important;--caption-ink:#ffcc00!important;--screen:#0a1620!important;--readout:#ffcc00!important;--casing:#0d1118!important;--casing-hi:#141b26!important;--glow:rgba(0,0,0,0)!important;--font-logo:Orbitron,"Arial Black",sans-serif!important;--font-label:Orbitron,"Arial Narrow",sans-serif!important;--font-body:Rajdhani,"Barlow Semi Condensed",Arial,sans-serif!important;--panel-edge:2px solid #2d3a4f!important;--panel-shadow:0 10px 24px rgba(0,0,0,.6)!important;--r-lg:0!important;--r-md:0!important;--r-sm:0!important;--r-pill:0!important}
+#cb{background:#0d1118!important;color:#e8eef6}
+#cb .board{background:#0d1118!important}
+/* title: yellow Orbitron like the M.A.C. heading, no neon shadow */
+#cb .logo,#cb .b-bar .logo,#cb .p-head .logo,#cb .gate-card .logo{color:#ffcc00!important;text-shadow:2px 2px 0 #111!important;font-weight:800!important;letter-spacing:0!important}
+#cb .b-bar .logo{font-size:26px!important}
+#cb .b-bar .sub .readout{color:#ffcc00!important}
+#cb .b-bar .sub .kicker,#cb .b-bar .me,#cb .p-title .me,#cb.market .b-bar .sub .kicker,#cb.market .b-bar .me{color:#9fb3c8!important}
+/* buttons: same as the panel buttons - dark, light text, yellow edge on hover */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{background:#1b2433!important;color:#e8eef6!important;border:2px solid #2d3a4f!important;box-shadow:none!important;border-radius:0!important;font:700 15px Orbitron,sans-serif!important;letter-spacing:.02em!important;text-shadow:none!important;transform:none!important}
+#cb .btn:hover,#cb .b-bar .btn:hover{border-color:#ffcc00!important;background:#232f42!important}
+#cb .btn.primary,#cb .b-bar .btn.on,#cb .btn.on,#cb .p-head .btn.primary,#cb .overlay-left .btn.primary,#cb .drawer .btn.primary,#cb .popover .btn.primary,#cb .p-body .btn.primary{background:#ffcc00!important;color:#111!important;border-color:#ffcc00!important}
+#cb .btn.danger,#cb .drawer .btn.danger,#cb .p-body .btn.danger{background:#3a0f14!important;color:#ff8f86!important;border-color:#e8322a!important}
+#cb .seg button[aria-pressed="true"],#cb .popover .seg button[aria-pressed="true"],#cb .p-body .seg button[aria-pressed="true"]{background:#ffcc00!important;color:#111!important}
+/* section labels (SHOW ARROWS etc.): yellow on dark with a yellow edge, like the panel headings */
+#cb .caption{background:#0d1118!important;color:#ffcc00!important;border:2px solid #ffcc00!important;box-shadow:none!important;border-radius:0!important;font:800 14px Orbitron,sans-serif!important}
+/* side boxes and drawers: panel blue-black with the panel edge */
+#cb .overlay-left,#cb .drawer,#cb .popover{background:rgba(13,17,24,.92)!important;border:2px solid #2d3a4f!important;box-shadow:0 10px 24px rgba(0,0,0,.6)!important;border-radius:0!important;color:#e8eef6}
+#cb .field,#cb .b-bar .search input{background:#0d1118!important;border:2px solid #2d3a4f!important;box-shadow:none!important;color:#e8eef6!important;border-radius:0!important}
+/* the board window: plain dark frame, no blue glow or rounded corners */
+#cb .canvas-wrap,#cb.market .canvas-wrap{border-radius:0!important;border:2px solid #2d3a4f!important;box-shadow:none!important}
+#cb .status{background:#0d1118!important;border:2px solid #ffcc00!important;box-shadow:none!important;color:#e8eef6!important}
+#cb .status::before{color:#ffcc00!important}
+/* footer readouts: readable grey with yellow numbers */
+#cb .b-foot,#cb.market .b-foot{color:#9fb3c8!important;font-size:12px!important}
+#cb .b-foot b{color:#ffcc00!important}
+#cb .drawer h2,#cb .gate-card .logo{text-shadow:none!important}
+
+/* (2026-12-28) Crime Board pass 2: copy the character sheet exactly - yellow-edged buttons with yellow text, slanted yellow labels, yellow frame */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{background:#1b2433!important;color:#ffcc00!important;border:2px solid #ffcc00!important;font:15px BOO,Impact,sans-serif!important;letter-spacing:.5px!important;text-transform:uppercase}
+#cb .btn:hover,#cb .b-bar .btn:hover{background:#232f42!important;color:#fff!important}
+#cb .caption{background:#ffcc00!important;color:#111!important;border:0!important;font:15px BOO,Impact,sans-serif!important;letter-spacing:1px!important;padding:2px 8px!important;transform:skew(-6deg);display:inline-block}
+#cb .overlay-left,#cb .drawer,#cb .popover{border:2px solid #ffcc00!important}
+#cb .canvas-wrap,#cb.market .canvas-wrap{border:2px solid #ffcc00!important}
+#cb .b-bar .logo{font-family:BOO,Impact,sans-serif!important;font-weight:400!important}
+
+/* (2026-12-28) Crime Board pass 3: Orbitron everywhere (not BOO), Sector House 21 behind the board, and it slides out sideways and rocks back like the side panels */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{font:700 13px Orbitron,sans-serif!important;letter-spacing:0!important}
+#cb .caption{font:800 13px Orbitron,sans-serif!important;letter-spacing:0!important}
+#cb .logo,#cb .b-bar .logo{font-family:Orbitron,sans-serif!important;font-weight:800!important}
+#cb #cy{background-image:linear-gradient(180deg,rgba(13,17,24,.55),rgba(13,17,24,.8)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png")!important;background-size:cover!important;background-position:50% 50%!important}
+#cb .canvas-wrap::before,#cb .canvas-wrap::after{background:none!important}
+#cb.cbFly{animation:cbSlide 1s cubic-bezier(.3,.7,.3,1) both}
+#cb.cbFly.cbFromLeft{animation-name:cbSlideR}
+@keyframes cbSlide{0%{transform:translateX(70vw);opacity:.4;z-index:40}55%{transform:translateX(-70px);opacity:1;z-index:40}56%{z-index:200}100%{transform:translateX(0);opacity:1;z-index:200}}
+@keyframes cbSlideR{0%{transform:translateX(-70vw);opacity:.4;z-index:40}55%{transform:translateX(70px);opacity:1;z-index:40}56%{z-index:200}100%{transform:translateX(0);opacity:1;z-index:200}}
+
+/* (2026-12-28) Crime Board pass 4: pops out diagonally from behind the sheet, growing, overshoots, then slides back in front */
+#cb.cbFly,#cb.cbFly.cbFromLeft{animation:cbPop 1.05s cubic-bezier(.3,.7,.3,1) both}
+@keyframes cbPop{0%{transform:translate(var(--cbx),var(--cby)) scale(.18);opacity:.5;z-index:40}55%{transform:translate(var(--cbox),var(--cboy)) scale(1.02);opacity:1;z-index:40}56%{z-index:200}100%{transform:none;opacity:1;z-index:200}}
+
+/* (2026-12-28) Crime Board pass 5: purple tint behind the board instead of blue, Close over on the right */
+#cb .b-bar{position:relative;padding-right:130px!important}
+#cb .b-bar .head-tools{position:absolute;right:16px;top:12px}
+#cb .x-close{background:#ffcc00!important;color:#111!important;border:2px solid #ffcc00!important;font:800 14px Orbitron,sans-serif!important;padding:6px 14px!important;border-radius:0!important;box-shadow:none!important}
+
+/* (2026-12-28) "Judge Burnsyde - Green Judge Team - The Multiverse Predicament" line moves to the bottom middle (footer row) */
+#cb .b-bar{position:static!important}
+#cb .b-bar .head-tools{position:absolute;right:16px;top:14px}
+#cb .b-bar .me,#cb #bMe{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:5;white-space:nowrap;font-size:12px!important}
+
+/* (2026-12-28) z-index above had !important, which beats animations - so the board never went behind the sheet while flying out. Fixed.
+   Loading / start screen (the "gate") in the panel colours too */
+#cb .gate,#cb.market .gate{background:linear-gradient(180deg,rgba(13,17,24,.6),rgba(13,17,24,.88)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png") center/cover no-repeat,#0d1118!important}
+#cb .gate-card,#cb.market .gate-card{background:rgba(13,17,24,.92)!important;border:2px solid #ffcc00!important;box-shadow:0 10px 24px rgba(0,0,0,.6)!important;border-radius:0!important;color:#e8eef6!important}
+#cb .gate-card p,#cb.market .gate-card p{color:#c8d3df!important;font-family:Rajdhani,Arial,sans-serif!important;font-size:15px!important}
+#cb .gate-card p::before{color:#ffcc00!important}
+#cb .p-body{background:linear-gradient(180deg,rgba(13,17,24,.82),rgba(13,17,24,.94)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png") center/cover no-repeat!important}
+#cb .p-body .p-row{background:rgba(27,36,51,.6)!important;box-shadow:0 0 0 1px #2d3a4f!important}
+#cb .p-body .p-row:hover{background:rgba(35,47,66,.8)!important;box-shadow:0 0 0 1px #ffcc00!important}
+
+/* (2026-12-28) board background: no blue - neutral dark over Sector House (the picture itself is bluish), no cyan glow round the window */
+#cb #cy{background-color:#111214!important;background-image:linear-gradient(180deg,rgba(17,18,20,.35),rgba(17,18,20,.6)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png")!important;background-blend-mode:normal!important}  /* full colour (not black and white) */
+#cb .canvas-wrap,#cb.market .canvas-wrap{animation:none!important;box-shadow:none!important;background:#111214!important}
+
+/* (2026-12-28) Show Arrows / Frame Colour box: see-through and tucked further into the corner */
+#cb .overlay-left{background:rgba(13,17,24,.4)!important;border:1px solid rgba(255,204,0,.45)!important;box-shadow:none!important;left:6px!important;top:6px!important;backdrop-filter:none}
+
+/* (2026-12-28) Key folds open/closed (closed by default); the cyan holo floor and sweep are gone */
+#cb .overlay-left{padding:10px 12px 12px!important;width:auto!important}
+#cb .overlay-left .key-btn{font-size:15px!important;padding:6px 14px!important}
+#cb .overlay-left:not(.open) .key-body{display:none}
+#cb .overlay-left .key-body{display:grid;gap:8px;margin-top:8px;width:184px}
+#cb .holo-floor,#cb .holo-sweep{display:none!important}
+
+/* (2026-12-28) the real cause of the blue/teal scenario box: a cyan glow filter on the whole board canvas shows through the see-through box. Off. */
+#cb #cy canvas,#cb.market #cy canvas{filter:none!important;animation:none!important}
+#cb #cy,#cb .canvas-wrap,#cb .stage,#cb .board{filter:none!important}
+#cb .canvas-wrap::before,#cb .canvas-wrap::after{display:none!important}
+
+/* (2026-12-28) Fit board drop-down */
+#cb .fit-menu{position:absolute;z-index:50;display:grid;min-width:200px;background:rgba(13,17,24,.97);border:2px solid #ffcc00;box-shadow:0 10px 24px rgba(0,0,0,.6)}
+#cb .fit-menu button{display:flex;align-items:center;gap:8px;padding:8px 12px!important;font:700 13px Orbitron,sans-serif!important;color:#e8eef6!important;background:none;border:0;border-bottom:1px solid #2d3a4f;text-align:left;cursor:pointer}
+#cb .fit-menu button:last-child{border-bottom:0;color:#ffcc00!important}
+#cb .fit-menu button:hover{background:#232f42!important}
+#cb .fit-menu i{width:11px;height:11px;display:inline-block;border:2px solid #000;flex:none}
+#cb .overlay-left{background:rgba(0,0,0,.8)!important}  /* (2026-12-28) Key box: 80% black behind the writing */
+/* (2026-12-28) card details drawer: no scroll bar (still scrolls with the mouse wheel) */
+#cb .drawer,#cb .drawer *{scrollbar-width:none!important}
+#cb .drawer::-webkit-scrollbar,#cb .drawer *::-webkit-scrollbar{width:0!important;height:0!important}
+/* (2026-12-28) card details drawer: black-ish instead of blue, yellow close button with the X centred */
+#cb .drawer,#cb .popover{background:rgba(8,9,11,.94)!important;--field:rgba(0,0,0,.5);--line:#2d3a4f;--muted:#9fb3c8}
+#cb .drawer header{background:none!important;border-bottom:1px solid #2d3a4f!important}
+#cb .drawer header .x{background:#ffcc00!important;color:#111!important;border:0!important;border-radius:50%!important;box-shadow:none!important;width:30px!important;height:30px!important;padding:0!important;display:grid!important;place-items:center!important;font:900 18px Arial,sans-serif!important;line-height:1!important}
+#cb .drawer .field,#cb .popover .field{border:1px solid #2d3a4f!important;box-shadow:none!important}
+/* (2026-12-28) board search suggestions */
+#cb .b-sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:60;display:grid;background:rgba(8,9,11,.97);border:2px solid #ffcc00;box-shadow:0 10px 24px rgba(0,0,0,.6)}
+#cb .b-sug[hidden]{display:none!important}
+#cb .b-sug button{padding:7px 10px!important;text-align:left;font:700 13px Orbitron,sans-serif!important;color:#e8eef6!important;background:none;border:0;border-bottom:1px solid #2d3a4f;cursor:pointer}
+#cb .b-sug button:last-child{border-bottom:0}
+#cb .b-sug button:hover{background:#232f42!important;color:#ffcc00!important}
+/* (2026-12-28) Crime Board pop-out pass 5: no fade/blink; grows out from behind the sheet, slides fully clear of it, comes to the front, slides back */
+#cb.cbFly,#cb.cbFly.cbFromLeft{animation:cbPop2 1.3s cubic-bezier(.45,.05,.35,1) both}
+@keyframes cbPop2{0%{transform:translate(var(--cbx),var(--cby)) scale(.18);z-index:40}48%{transform:translate(var(--cbox),var(--cboy)) scale(1);z-index:40}52%{transform:translate(var(--cbox),var(--cboy)) scale(1);z-index:200}100%{transform:none;z-index:200}}
+#cb #editBtn:disabled{opacity:1;cursor:not-allowed;background:#3a0f14!important;color:#ff8f86!important;border-color:#e8322a!important}
+/* (2026-12-28) Key closed: just the "Key" button with its arrow, no box round it */
+#cb .overlay-left:not(.open){background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+/* (2026-12-28) Crime Board closing = opening in reverse */
+#cb.cbBack{pointer-events:none!important;animation:cbBack2 1.3s cubic-bezier(.45,.05,.35,1) both}
+@keyframes cbBack2{0%{transform:none;z-index:200}48%{transform:translate(var(--cbox),var(--cboy)) scale(1);z-index:200}52%{transform:translate(var(--cbox),var(--cboy)) scale(1);z-index:40}100%{transform:translate(var(--cbx),var(--cby)) scale(.18);z-index:40}}
+#cb .head-tools{gap:8px!important}
+/* (2026-12-28) top bar: every button the same size and style, Edit sits just before Close */
+#cb .b-bar .btn,#cb .head-tools .btn,#cb .head-tools .x-close{height:36px!important;padding:0 14px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font:700 13px Orbitron,sans-serif!important;letter-spacing:0!important;background:#1b2433!important;color:#ffcc00!important;border:2px solid #ffcc00!important;border-radius:0!important;box-shadow:none!important;text-transform:uppercase;white-space:nowrap}
+#cb .b-bar .btn:hover,#cb .head-tools .btn:hover,#cb .head-tools .x-close:hover{background:#232f42!important;color:#fff!important;filter:none!important}
+#cb .head-tools #editBtn.on{background:#ffcc00!important;color:#111!important}
+#cb .b-bar .head-tools{top:auto!important;align-self:center}
+#cb #bMe{color:#fff!important}
+#cb #bMe.locked{color:#ff9a1f!important}
+/* (2026-12-28) pop-up messages ("M.A.C. > ...") in the panel colours, not the old blue pill */
+#cb .toast,#cb .status{background:rgba(8,9,11,.95)!important;border:2px solid #ffcc00!important;border-radius:0!important;box-shadow:0 6px 18px rgba(0,0,0,.6)!important;color:#e8eef6!important;font-family:Orbitron,sans-serif!important;font-size:13px!important}
+#cb .toast::before,#cb .status::before{color:#ffcc00!important}
+/* (2026-12-28) GM tools / Edit / Close sit in the row at the right end instead of floating over Tidy board */
+#cb .b-bar{padding-right:16px!important;flex-wrap:nowrap!important}
+#cb .b-bar .head-tools{position:static!important;margin-left:auto!important;display:flex!important;gap:8px!important;right:auto!important;top:auto!important}
+#cb .b-bar .search input{width:170px!important}
+/* (2026-12-28) tighter top row so everything fits on one line and the board keeps the most room */
+#cb .b-bar{gap:8px!important;padding-top:8px!important;padding-bottom:8px!important}
+#cb .b-bar .btn,#cb .head-tools .btn,#cb .head-tools .x-close{padding:0 10px!important;font-size:12px!important;height:34px!important}
+#cb .b-bar .logo{font-size:22px!important;margin-right:2px!important}
+#cb .b-bar .sub{font-size:10px!important}
+#cb #bMe.locked{color:#ffe600!important;font-size:15px!important;font-weight:700!important;text-shadow:0 0 8px rgba(255,230,0,.5)}  /* (2026-12-28) bright yellow and bigger so people notice */
+/* (2026-12-28) no glows, flickers or holo effects anywhere on the board - lighter for viewers' browsers */
+#cb *{text-shadow:none!important;animation:none!important;filter:none!important}
+#cb #bMe.locked{text-shadow:none!important}
+#cb .overlay-left,#cb .drawer,#cb .popover,#cb .status,#cb .toast,#cb .caption,#cb .ico{box-shadow:none!important}
+/* (2026-12-28) no see-through blur (heavy for older machines) anywhere on the board */
+#cb,#cb *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* (2026-12-28) skill bars run red (low) -> yellow -> green (high): the colour is fixed to the whole bar, so a low skill only shows red */
+.msSk .bar i{background:linear-gradient(90deg,#e8322a,#ffd23c 50%,#3ce66e) left/36px 100% no-repeat!important}
+/* (2026-12-28) my button styles forced display on, which overrode "hidden" - GM tools and Undo tidy showed when they shouldn't. Hidden wins again. */
+#cb .b-bar .btn[hidden],#cb .head-tools .btn[hidden],#cb .head-tools .x-close[hidden],#cb .b-bar [hidden]{display:none!important}
+
+/* (2026-12-28) Jean throwing you out: readable heading (white on red, not red on yellow) */
+#msJean .msJeanAngry h4{color:#fff!important;background:#c8102e!important;text-shadow:none!important}
+/* (2026-12-28) blink from the old Jean face to the new one */
+#msJean .msJeanBlink{position:absolute;inset:0;background-size:cover;background-position:inherit;z-index:1;pointer-events:none;animation:msJeanBlinkA .3s steps(1,end) forwards}
+@keyframes msJeanBlinkA{0%{opacity:1}50%,100%{opacity:0}}
+/* (2026-12-28) judge and Quin/Flink portraits at the top: much lighter shade, just enough behind the name */
+#ms.msJudgeBg .msHead.judge .msMug::after,#ms .msHead.judge .msMug::after{background:linear-gradient(90deg,rgba(13,17,24,.4) 0%,rgba(13,17,24,0) 45%),linear-gradient(0deg,rgba(13,17,24,.5) 0%,rgba(13,17,24,0) 35%)!important}
+/* (2026-12-28) panel headings sit on their own yellow (or red) label - no black shadow behind the dark letters */
+#ms .msSec.msRobBg h4,#msJean .msSec h4,#msJean .msJeanSay h4{text-shadow:none!important}
+
+/* (2026-12-28) robbery panels have no cross, so the heading sits higher */
+#msJean .msJeanSay.msNoX{padding-top:8px!important;min-height:0!important}
+
+/* (2026-12-28) no text shadow on anything with a yellow (or coloured pill) background - black text with a shadow is unreadable there */
+#msCap,.msSec h4,.msActs button:hover,.msAZ button.on,.msAZ button:hover,.msActs button.pick,.msIt .tier,.msTabs button.on,#msToast,.msHeistCard h4,#msJean .msJeanX,#ms .msSug button:hover,#msVoteIcon,#msCrewIcon,#msTaskIcon,#msItemMenu button,#cb .btn.primary,#cb .btn.on,#cb .seg button[aria-pressed="true"],#cb .caption,#cb .x-close,#cb .drawer header .x,#cb .head-tools #editBtn.on,#cb .chip,#ms button i,#msJean button i,#ms .msList i,#msJean .msList i,#msCap *,.msSec h4 *,.msActs button:hover *,.msAZ button.on *,.msAZ button:hover *,.msActs button.pick *,.msIt .tier *,.msTabs button.on *,#msToast *,.msHeistCard h4 *,#msJean .msJeanX *,#ms .msSug button:hover *,#msVoteIcon *,#msCrewIcon *,#msTaskIcon *,#msItemMenu button *,#cb .btn.primary *,#cb .btn.on *,#cb .seg button[aria-pressed="true"] *,#cb .caption *,#cb .x-close *,#cb .drawer header .x *,#cb .head-tools #editBtn.on *,#cb .chip *,#ms button i *,#msJean button i *,#ms .msList i *,#msJean .msList i *{text-shadow:none!important}
+/* (2026-12-29) PANEL MODE - the sheet inside the Big Heist panel under the stream (phones, TV). 370 px sheet zoomed to fit the ~318 px panel. */
+#ms.msPanel{position:relative!important;right:auto!important;left:auto!important;top:auto!important;bottom:auto!important;transform:none!important;width:370px!important;margin:0 auto;pointer-events:auto;display:flex!important;flex-direction:column;align-items:stretch!important}
+#ms.msPanel #msCap{display:none!important}
+#ms.msPanel #msSheet{max-height:none!important;opacity:1!important;transform:none!important;margin-top:0!important;overflow:visible!important;transition:none!important;pointer-events:auto}
+#ms.msPanel #msJean{display:none;position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:auto!important;max-height:none!important;min-height:0!important;z-index:auto!important;animation:none!important;order:1}
+#ms.msPanel.jean #msJean{display:block!important}
+#ms.msPanel.jean.jeanClosing #msJean{display:none!important}
+#ms.msPanel.jean:not(.jeanClosing) #msSheet{display:none!important}
+#ms.msPanel [data-hide]{display:none!important}
+/* (2026-12-29) panel: "Crime Board needs more room" note, right under the button pressed */
+#msCbNote{display:none;position:fixed;left:6px;right:6px;z-index:2000;background:#ffcc00;color:#111;border:2px solid #111;box-shadow:3px 3px 0 #111;padding:7px 9px;font:600 13px Rajdhani,Arial,sans-serif;line-height:1.25;cursor:pointer}

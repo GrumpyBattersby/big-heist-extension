@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sector 21 - Character Sheet (YouTube)</title>
+<link rel="stylesheet" href="crimeboard.css">
+<link rel="stylesheet" href="mystuff.css">
+<style>
+    body { margin: 0; padding: 8px; background: #0b1e2d; color: #eaf6ff; font-family: 'Rajdhani', Arial, sans-serif; overflow-x: hidden; }
+    .wrap { max-width: 420px; margin: 0 auto; }
+    .ytHead { text-align: center; font: 700 14px 'BOO', Impact, sans-serif; letter-spacing: 2px; color: #ffcc00; margin: 4px 0 8px; }
+    #ytLink { background: #0d1118; border: 3px solid #111; outline: 2px solid #ffcc00; padding: 16px 12px; text-align: center; margin: 0 0 10px; }
+    #ytLink[hidden] { display: none; }
+    .ytTitle { font: 18px 'BOO', Impact, sans-serif; color: #ffcc00; letter-spacing: 1px; }
+    .ytSub { margin-top: 10px; font-size: 16px; }
+    .ytCode { margin: 12px auto 4px; display: inline-block; font: 26px 'BOO', Impact, sans-serif; letter-spacing: 3px; color: #111; background: #ffcc00; padding: 6px 14px; user-select: all; }
+    .ytSmall { margin-top: 12px; font-size: 13px; color: #9fb3c8; }
+    .ytSub a { color: #ffcc00; }
+    .ytDots::after { content: ""; animation: ytDots 1.5s steps(4) infinite; }
+    @keyframes ytDots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+    body.ytLinking #msPanelHost { display: none; }
+    #ytOff { display: none; background: #0d1118; border: 3px solid #111; outline: 2px solid #ffcc00; padding: 16px 12px; text-align: center; }
+    body.bhOffline #ytOff { display: block; }
+    body.bhOffline #msPanelHost { display: none; }
+    .foot { text-align: center; font-size: 12px; color: #9fb3c8; margin: 14px 0 4px; }
+    .foot a { color: #9fb3c8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="ytHead">SECTOR 21 // CHARACTER SHEET</div>
+    <div id="ytLink" hidden></div>
+    <div id="ytOff"><div class="ytTitle">SECTOR 21 IS QUIET FOR NOW</div><div class="ytSub">The game runs while the show is live. Come back when we're on, and your sheet will be here.</div></div>
+    <div id="msPanelHost"></div>
+    <div class="foot"><a href="https://grumpybattersby.github.io/big-heist-extension/privacy.html" target="_blank" rel="noopener">Privacy Notice</a> &middot; <a href="https://grumpybattersby.github.io/big-heist-extension/terms.html" target="_blank" rel="noopener">Terms of Service</a></div>
+</div>
+<div id="cb" hidden></div>
+<script src="yt-boot.js"></script>
+<script src="cytoscape.min.js"></script>
+<script src="cb-layout-base.js"></script>
+<script src="cb-cose-base.js"></script>
+<script src="cb-cytoscape-fcose.js"></script>
+<script src="crimeboard.js"></script>
+<script src="mystuff.js"></script>
+</body>
+</html>
