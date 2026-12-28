@@ -666,14 +666,26 @@ function crewChar(p) {
         : p.standInId ? String(p.assignedPerpName || p.name || '').replace(/ 2$/, '') : '';
     return CREW_CHARS.includes(n) ? n : null;
 }
+// (2026-12-29) a stand-in (e.g. 763915377B) is pushed under the real viewer's id while they're acting it
+function crewStore(uid) {
+    if (store[uid]) return store[uid];
+    for (const k in store) if (store[k] && store[k].standInId === uid) return store[k];
+    return null;
+}
+function crewMugFileExists(id) {
+    try {
+        const fs = require('fs'), path = require('path');
+        return [path.join(__dirname, '..', 'mugshots', id + '.png'), path.join(__dirname, 'mugshots', id + '.png')].some(f => fs.existsSync(f));
+    } catch (e) { return false; }
+}
 function crewPerson(uid, meId) {
-    const p = store[uid] || {};
+    const p = crewStore(uid) || {};
     const hasShot = !!(p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0'));
     const cc = crewChar(p);
     if (cc) {
         // stand-ins use their own mugshot (e.g. mugshots/203704023B.png); the real player keeps theirs; else the character's panel picture
         const MUGS = 'https://grumpybattersby.github.io/big-heist-extension/mugshots/';
-        const pic = p.standInId ? MUGS + encodeURIComponent(p.standInId) + '.png'
+        const pic = (p.standInId && crewMugFileExists(p.standInId)) ? MUGS + encodeURIComponent(p.standInId) + '.png'
             : hasShot ? MUGS + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0')
             : 'https://grumpybattersby.github.io/big-heist-extension/crew-characters/' + encodeURIComponent(cc + ' Panel Image') + '.png';
         return { name: cc, mugshot: pic, isMe: !!meId && uid === meId };
@@ -685,7 +697,7 @@ function crewPerson(uid, meId) {
     };
 }
 function crewHasMugshot(uid) {
-    const p = store[uid];
+    const p = crewStore(uid);
     if (p && crewChar(p)) return true;
     return !!(p && (p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0')));
 }
