@@ -1,0 +1,6 @@
+{
+  "_how": "Pairs that should NOT show as 'Also in M.A.C.' links. Name on the left, list of names it shouldn't link to on the right. Works both ways. Names must match M.A.C. exactly.",
+  "Billy-Bob Boblett": [
+    "Robin"
+  ]
+}

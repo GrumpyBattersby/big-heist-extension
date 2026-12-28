@@ -675,6 +675,12 @@ function mountBoard(app, deps, cfg) {
 
     // ---------- panel routes (Twitch JWT / YouTube session) ----------
 
+    // (2026-12-28) one editor per scenario: whoever edits a scenario holds it; it frees up after 30s of
+    // them doing nothing. Kept in memory only (a restart just frees everything). The GM is never locked out.
+    const editLocks = {}, LOCK_MS = 30000;
+    const lockOf = cid => { const l = editLocks[cid]; if (l && Date.now() - l.at > LOCK_MS) { delete editLocks[cid]; return null; } return l || null; };
+    const lockView = () => { const o = {}; Object.keys(editLocks).forEach(cid => { const l = lockOf(cid); if (l) o[cid] = l.name; }); return o; };
+
     app.get(BASE, viewerLimit, ready, (req, res) => {
         res.set('Cache-Control', 'no-store');
         const id = whoIs(req);
@@ -689,6 +695,7 @@ function mountBoard(app, deps, cfg) {
         if (String(req.query.rev) !== String(board.rev)) out.board = publicBoard(id.isGM);
         if (String(req.query.cat) !== String(shared.catalog.version)) out.catalog = shared.catalog.records;
         if (id.isGM) out.gm = gmView();
+        out.locks = lockView();
         res.json(out);
     });
 
@@ -708,6 +715,16 @@ function mountBoard(app, deps, cfg) {
         const caseExists = cid => board.cases.some(c => c.id === cid);
         const teamLabel = tid => (teamById(tid) || board.retiredTeams[tid] || { name: tid === 'GM' ? 'GM' : 'that team' }).name;
         if (!team && !op.startsWith('gm')) return fail('The GM needs to put you on a team first.');
+        if (op === 'editClaim' || op === 'editRelease' || (!id.isGM && !op.startsWith('gm'))) {
+            const tm = team && team !== 'GM' ? teamById(team) : null, cid = tm && tm.caseId;
+            if (cid) {
+                const l = lockOf(cid);
+                if (op === 'editRelease') { if (l && l.uid === id.userId) delete editLocks[cid]; return res.json({ ok: true, rev: board.rev, locks: lockView() }); }
+                if (l && l.uid !== id.userId && !id.isGM) return res.status(409).json({ error: 'locked', message: l.name + ' is editing this scenario right now.', locks: lockView() });
+                editLocks[cid] = { uid: id.userId, name: by, at: Date.now() };
+                if (op === 'editClaim') return res.json({ ok: true, rev: board.rev, locks: lockView() });
+            } else if (op === 'editClaim' || op === 'editRelease') return res.json({ ok: true, rev: board.rev, locks: lockView() });
+        }
 
         switch (op) {
             case 'addCard': {
@@ -837,7 +854,7 @@ function mountBoard(app, deps, cfg) {
                 changed();
             }
         }
-        res.json({ ok: true, rev: board.rev, board: publicBoard(id.isGM), gm: id.isGM ? gmView() : undefined });
+        res.json({ ok: true, rev: board.rev, board: publicBoard(id.isGM), gm: id.isGM ? gmView() : undefined, locks: lockView() });
     });
 
     // Crime family changes. Returns an error message, or nothing when the change was made.
