@@ -667,10 +667,11 @@ function crewChar(p) {
     return CREW_CHARS.includes(n) ? n : null;
 }
 // (2026-12-29) a stand-in (e.g. 763915377B) is pushed under the real viewer's id while they're acting it
+const crewStandInSeen = {};
 function crewStore(uid) {
     if (store[uid]) return store[uid];
     for (const k in store) if (store[k] && store[k].standInId === uid) return store[k];
-    return null;
+    return crewStandInSeen[uid] || null;
 }
 function crewMugFileExists(id) {
     try {
@@ -1029,6 +1030,8 @@ app.post('/api/push-data', (req, res) => {
         standInId: standInId || null,
         updatedAt: new Date().toISOString()
     };
+    // (2026-12-29) keep the stand-in's last details so the heist board still knows it after the viewer goes back to themselves
+    if (standInId) crewStandInSeen[standInId] = Object.assign({}, store[userId]);
 
     saveStore();
 
