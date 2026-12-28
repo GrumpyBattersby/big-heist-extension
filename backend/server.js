@@ -919,7 +919,7 @@ app.post('/api/push-data', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying, isJudgeAccount, judgePlayingAsPerp, isPerpAccount, perpPlayingAnonymous, perpCharacterName } = req.body;
+    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying, isJudgeAccount, judgePlayingAsPerp, isPerpAccount, perpPlayingAnonymous, perpCharacterName, standInId } = req.body;
 
     if (!userId) {
         return res.status(400).json({ error: 'userId is required' });
@@ -997,6 +997,7 @@ app.post('/api/push-data', (req, res) => {
         isPerpAccount: !!isPerpAccount,
         perpPlayingAnonymous: !!perpPlayingAnonymous,
         perpCharacterName: perpCharacterName || null,
+        standInId: standInId || null,
         updatedAt: new Date().toISOString()
     };
 
@@ -1297,6 +1298,7 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
         isPerpAccount: !!perpData.isPerpAccount,
         perpPlayingAnonymous: !!perpData.perpPlayingAnonymous,
         perpCharacterName: perpData.perpCharacterName || null,
+        standInId: perpData.standInId || null,
         presentViewers: presentViewers,
         shopListing: shopListing,
         updatedAt: perpData.updatedAt
