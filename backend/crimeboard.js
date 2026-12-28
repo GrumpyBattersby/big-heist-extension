@@ -173,6 +173,8 @@ const GH = {
 const CHANNEL_ID = String(process.env.TWITCH_CHANNEL_ID || '').trim();
 const OBS_KEY = String(process.env.CRIMEBOARD_OBS_KEY || '').trim();
 const GM_IDS = String(process.env.CRIMEBOARD_GM_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+// (2026-12-28) Grumpy Battersby is always GM, however he opens the board (test page, OBS overlay, his own sheet)
+if (!GM_IDS.includes('807645988')) GM_IDS.push('807645988');
 
 // ---------- helpers ----------
 
