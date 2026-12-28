@@ -919,7 +919,7 @@ app.post('/api/push-data', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying } = req.body;
+    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying, isJudgeAccount, judgePlayingAsPerp, isPerpAccount, perpPlayingAnonymous, perpCharacterName } = req.body;
 
     if (!userId) {
         return res.status(400).json({ error: 'userId is required' });
@@ -990,6 +990,13 @@ app.post('/api/push-data', (req, res) => {
         // Same idea, for the criminal side of the RPG (Quin, Flink).
         assignedPerpName: assignedPerpName || null,
         perpIsPlaying: !!perpIsPlaying,
+        // (2026-12-28) Sync To Extension already sends these, they just weren't kept - needed for the
+        // "Play as a Perp" / "Back to Judge duty" and crew "Play as an ordinary perp" / "Back to Quin" switches.
+        isJudgeAccount: !!isJudgeAccount,
+        judgePlayingAsPerp: !!judgePlayingAsPerp,
+        isPerpAccount: !!isPerpAccount,
+        perpPlayingAnonymous: !!perpPlayingAnonymous,
+        perpCharacterName: perpCharacterName || null,
         updatedAt: new Date().toISOString()
     };
 
@@ -1285,6 +1292,11 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
         isWatchingJudge: !!perpData.isWatchingJudge,
         assignedPerpName: perpData.assignedPerpName || null,
         perpIsPlaying: !!perpData.perpIsPlaying,
+        isJudgeAccount: !!perpData.isJudgeAccount,
+        judgePlayingAsPerp: !!perpData.judgePlayingAsPerp,
+        isPerpAccount: !!perpData.isPerpAccount,
+        perpPlayingAnonymous: !!perpData.perpPlayingAnonymous,
+        perpCharacterName: perpData.perpCharacterName || null,
         presentViewers: presentViewers,
         shopListing: shopListing,
         updatedAt: perpData.updatedAt
