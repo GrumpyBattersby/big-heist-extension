@@ -659,9 +659,18 @@ app.post('/api/push-crew-board', (req, res) => {
     res.json({ ok: true });
 });
 
+// (2026-12-29) playing a crew character (Quin/Flink, or their stand-ins): show the character's name and picture
+const CREW_CHARS = ['Quin', 'Flink'];
+function crewChar(p) {
+    const n = (p.perpIsPlaying && !p.perpPlayingAnonymous && p.assignedPerpName) ? p.assignedPerpName
+        : p.standInId ? String(p.assignedPerpName || p.name || '').replace(/ 2$/, '') : '';
+    return CREW_CHARS.includes(n) ? n : null;
+}
 function crewPerson(uid, meId) {
     const p = store[uid] || {};
     const hasShot = !!(p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0'));
+    const cc = crewChar(p);
+    if (cc) return { name: cc, mugshot: 'https://grumpybattersby.github.io/big-heist-extension/crew-characters/' + encodeURIComponent(cc + ' Panel Image') + '.png', isMe: !!meId && uid === meId };
     return {
         name: p.name || 'A perp',
         mugshot: hasShot ? 'https://grumpybattersby.github.io/big-heist-extension/mugshots/' + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0') : null,
@@ -670,6 +679,7 @@ function crewPerson(uid, meId) {
 }
 function crewHasMugshot(uid) {
     const p = store[uid];
+    if (p && crewChar(p)) return true;
     return !!(p && (p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0')));
 }
 function crewOwns(uid, baseItem) {
