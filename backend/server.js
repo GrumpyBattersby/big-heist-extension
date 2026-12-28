@@ -253,36 +253,599 @@ app.post('/api/push-snitch-line', (req, res) => {
 // public). The FIRST viewer to call claims it here, atomically, so everyone else is told at once
 // that they were beaten to it; the claim is then queued for Streamer.bot like any panel action.
 // ============================
-let tipLine = { active: false, walkId: '', perp: '', until: 0, claimedBy: null };
+// TIP LINE TARGETS (2026-12-26): several perps can be on screen at once - the walker plus up to two
+// peekers - so each appearance is its own target, keyed by its walkId, with its own claim / decoy
+// callers. Streamer.bot pushes each one (PERP Random Walk, PERP Random Peek); the panel shows CALL
+// THE TIP LINE while ANY target is open and is handed the newest one's walkId. A target is kept for
+// a while after it closes so late dob-in clicks (the viewer's stream is behind) can still be checked.
+const tipTargets = new Map();   // walkId -> { walkId, perp, kind, geom, startedAt, until, active, claimedBy, multi, callers }
+const TIP_KEEP_MS = 60000;
+function tipPrune() {
+    const now = Date.now();
+    for (const [id, t] of tipTargets) if (now > t.until + TIP_KEEP_MS) tipTargets.delete(id);
+}
+function tipTargetOpen(t) {
+    return !!t && t.active && (t.multi || !t.claimedBy) && Date.now() < t.until;
+}
+function tipNewestOpen() {
+    let best = null;
+    for (const t of tipTargets.values()) if (tipTargetOpen(t) && (!best || t.startedAt > best.startedAt)) best = t;
+    return best;
+}
 
 app.post('/api/push-tip-line', (req, res) => {
     const providedSecret = req.headers['x-push-secret'];
     if (!secretOk(providedSecret, PUSH_SECRET)) {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
-    const { active, walkId, perp, durationMs, multi } = req.body || {};
+    const { active, walkId, perp, durationMs, multi, kind, geom } = req.body || {};
     const wid = String(walkId || '').slice(0, 40);
-    if (active) {
+    tipPrune();
+    if (active && wid) {
         const ms = Math.max(0, Math.min(120000, Number(durationMs) || 0));
-        const sameWalk = wid === tipLine.walkId;
-        // multi (added 2026-12-19): a decoy walker - everyone may call it in (once each), and the
-        // panel can't tell the difference. Streamer.bot cubes them all once the decoy has gone.
-        tipLine = { active: true, walkId: wid, perp: String(perp || '').slice(0, 60), until: Date.now() + ms,
-            claimedBy: sameWalk ? tipLine.claimedBy : null, multi: !!multi, callers: sameWalk && tipLine.callers ? tipLine.callers : new Set() };
-    } else if (!wid || wid === tipLine.walkId) {
-        tipLine.active = false;
+        const old = tipTargets.get(wid);
+        let g = null;
+        if (geom && typeof geom === 'object') {
+            g = {};
+            for (const k of ['edge', 'cx', 'cy', 'scale', 'top', 'inMs', 'holdMs', 'outMs']) if (geom[k] !== undefined) g[k] = k === 'edge' ? String(geom[k]).slice(0, 10) : Number(geom[k]);
+        }
+        // multi: a decoy - everyone may call it in (once each); Streamer.bot cubes them all once it's gone
+        tipTargets.set(wid, { walkId: wid, perp: String(perp || '').slice(0, 60), kind: kind === 'peek' ? 'peek' : 'walk', geom: g,
+            startedAt: old ? old.startedAt : Date.now(), until: Date.now() + ms, active: true,
+            claimedBy: old ? old.claimedBy : null, multi: !!multi, callers: old && old.callers ? old.callers : new Set() });
+    } else if (wid) {
+        const t = tipTargets.get(wid);
+        if (t) t.active = false;
+    } else {
+        for (const t of tipTargets.values()) t.active = false;
     }
     res.json({ ok: true });
 });
 
-function tipLineOpen() {
-    return tipLine.active && !tipLine.claimedBy && Date.now() < tipLine.until;
-}
+function tipLineOpen() { return !!tipNewestOpen(); }
 
 app.get('/api/tip-line', viewerReadLimit, (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const open = tipLineOpen();
-    res.json({ active: open, walkId: open ? tipLine.walkId : '', remainingMs: open ? tipLine.until - Date.now() : 0 });
+    const t = tipNewestOpen();
+    let rem = 0;
+    for (const x of tipTargets.values()) if (tipTargetOpen(x)) rem = Math.max(rem, x.until - Date.now());
+    res.json({ active: !!t, walkId: t ? t.walkId : '', remainingMs: rem });
+});
+
+// ============================
+// DOB-IN (added 2026-12-25) - the click-on-stream version of the tip line, for viewers who have the
+// Big Heist video overlay. The viewer presses CALL THE TIP LINE, a Judge asks "where are they?", and
+// the viewer clicks on a perp on the video. The click is checked HERE against where every perp on
+// screen really was at that moment: walkers from perp-tracks.json (each walk clip's body box 10 times
+// a second plus where OBS moves it), peekers from the edge / spot / timing Streamer.bot sent and the
+// clip's body box (perp-tracks.json "peekers"). A hit is treated exactly like a tip-line call for
+// THAT perp. A miss uses up the viewer's one guess. The overlay sends the time it was showing (vt)
+// relative to the walkId it was given, so the click time on the server's clock is that target's
+// startedAt + vt, and every other target is checked at the same moment.
+// ============================
+let perpTracks = {};
+try { perpTracks = require('./perp-tracks.json'); } catch (e) { console.warn('Dob-in: perp-tracks.json not found - dob-in disabled'); }
+const DOBIN_MAX_DELAY_MS = 15000;
+// (Tuned 2026-12-26: 600 ms either side was too forgiving, 250 either side missed real hits.)
+const DOBIN_EARLY_MS = 1100;   // live tests 2026-12-26: clicks ON the perp matched -500, -650, -650 ms;
+const DOBIN_LATE_MS = -400;    // a click a body-width IN FRONT matched -250 - so the window is -1100 to -400
+const DOBIN_PAD_PX = 15;           // and allow this many pixels round their body
+const DOBIN_SEARCH_MS = 3000;      // for the broadcaster's calibration read-out only
+const PEEK_PAD_PX = 25;            // peekers sit still, so a little more slack round them
+const DOBIN_ARM_MS = 25000;        // how long a CALL THE TIP LINE press stays armed
+
+// geom (optional): { scale, top } for the smaller walkers further back (2026-12-26: up to three walk at once)
+function perpBoxAt(perpName, tMs, geom) {
+    const st0 = perpTracks.stage, tr = perpTracks[perpName];
+    const st = (geom && (geom.scale || geom.top)) ? Object.assign({}, st0, geom.scale ? { scale: geom.scale } : {}, geom.top ? { top: geom.top } : {}) : st0;
+    if (!st || !tr || !tr.boxes || !tr.boxes.length || tMs < 0) return null;
+    const ms = tr.walkMs, backMs = ms * (st.flipX - st.leftEndX) / (st.rightEndX - st.resetX);
+    const fi = Math.floor(tMs / (1000 / tr.fps)) % tr.boxes.length;
+    const b = tr.boxes[fi];
+    if (!b) return null;
+    const sw = tr.w * st.scale, sh = tr.h * st.scale;
+    const top = st.top + b[1] * sh, bottom = st.top + b[3] * sh;
+    if (tMs <= ms) {
+        const x = st.resetX + (st.rightEndX - st.resetX) * (tMs / ms);
+        return { l: x + b[0] * sw, r: x + b[2] * sw, t: top, b: bottom };
+    }
+    const u = tMs - ms - st.turnGapMs;
+    if (u < 0 || u > backMs) return null;
+    const x = st.flipX - (st.flipX - st.leftEndX) * (u / backMs);   // walking back, mirrored
+    return { l: x - b[2] * sw, r: x - b[0] * sw, t: top, b: bottom };
+}
+
+// Returns the time offset (ms, nearest to 0) at which the click lands on the perp, searching
+// +/- DOBIN_SEARCH_MS, or null if it never does. A hit is an offset inside -EARLY..+LATE.
+function dobInOffset(perpName, vt, px, py, geom) {
+    let best = null;
+    for (let d = -DOBIN_SEARCH_MS; d <= DOBIN_SEARCH_MS; d += 25) {
+        const bx = perpBoxAt(perpName, vt + d, geom);
+        if (bx && px >= bx.l - DOBIN_PAD_PX && px <= bx.r + DOBIN_PAD_PX && py >= bx.t - DOBIN_PAD_PX && py <= bx.b + DOBIN_PAD_PX) {
+            if (best === null || Math.abs(d) < Math.abs(best)) best = d;
+        }
+    }
+    return best;
+}
+function dobInHit(perpName, vt, px, py, geom) {
+    const off = dobInOffset(perpName, vt, px, py, geom);
+    return { hit: off !== null && off >= -DOBIN_EARLY_MS && off <= DOBIN_LATE_MS, offsetMs: off };
+}
+
+// A peeker's body on the canvas. The clip's wall line (its bottom edge) sits on the screen edge it
+// comes from; OBS turns it round its centre (cx, cy): bottom 0, left 90, top 180, right 270 degrees.
+function peekBox(t) {
+    const g = t.geom, pk = perpTracks.peekers && perpTracks.peekers[t.perp];
+    if (!g || !pk) return null;
+    const s = g.scale || 1, W = pk.w * s, H = pk.h * s, b = pk.box;
+    const rot = { bottom: 0, left: 90, top: 180, right: 270 }[g.edge];
+    if (rot === undefined) return null;
+    const rad = rot * Math.PI / 180, c = Math.round(Math.cos(rad)), sn = Math.round(Math.sin(rad));
+    const xs = [], ys = [];
+    for (const fx of [b[0], b[2]]) for (const fy of [b[1], b[3]]) {
+        const du = fx * W - W / 2, dv = fy * H - H / 2;
+        xs.push(g.cx + du * c - dv * sn); ys.push(g.cy + du * sn + dv * c);
+    }
+    return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+}
+function peekHit(t, tMs, px, py) {
+    const g = t.geom, bx = peekBox(t);
+    if (!g || !bx) return { hit: false, offsetMs: null };
+    const inMs = g.inMs || 500, holdMs = g.holdMs || 4000, outMs = g.outMs || 450;
+    // fully out from inMs to inMs + holdMs; count the second half of the slide in and the first half
+    // of the slide out too, and the same -1100..-400 ms delay allowance the walkers get
+    const from = inMs * 0.5 - DOBIN_LATE_MS, to = inMs + holdMs + outMs * 0.5 + DOBIN_EARLY_MS;
+    const inside = px >= bx.l - PEEK_PAD_PX && px <= bx.r + PEEK_PAD_PX && py >= bx.t - PEEK_PAD_PX && py <= bx.b + PEEK_PAD_PX;
+    return { hit: inside && tMs >= from && tMs <= to, offsetMs: inside ? Math.round(tMs - (inMs + holdMs / 2)) : null };
+}
+
+function dobInTargetOpen(t) {
+    return !!t && t.startedAt && Date.now() < t.until + DOBIN_MAX_DELAY_MS && (t.multi || !t.claimedBy);
+}
+function dobInWindowOpen() {
+    tipPrune();
+    for (const t of tipTargets.values()) if (dobInTargetOpen(t)) return true;
+    return false;
+}
+
+// one guess per CALL THE TIP LINE press, across all perps on screen
+const dobInArmed = new Map();     // userId -> armed at
+const dobInGuessed = new Map();   // userId -> walkIds open when they guessed (can't guess again until a new perp appears)
+function dobInIsArmed(uid) { return Date.now() - (dobInArmed.get(uid) || 0) < DOBIN_ARM_MS; }
+function dobInHasGuessed(uid) {
+    const g = dobInGuessed.get(uid);
+    if (!g) return false;
+    for (const t of tipTargets.values()) if (dobInTargetOpen(t) && !g.has(t.walkId)) return false;   // a new perp since
+    return true;
+}
+
+// Polled by the overlay every second or so. Never says WHICH perps are on screen. When the overlay
+// sends its viewer's login, the server also notes that this viewer has the overlay running (so the
+// panel's CALL THE TIP LINE knows to hand over to it) and tells the overlay if this viewer is armed.
+const dobInOverlaySeen = new Map();   // userId -> last poll time
+function dobInOverlayAlive(userId) { return Date.now() - (dobInOverlaySeen.get(userId) || 0) < 6000; }
+function dobInRef() {
+    // the newest target still inside the dob-in window - the overlay times its clicks against it
+    let best = null;
+    for (const t of tipTargets.values()) if (dobInTargetOpen(t) && (!best || t.startedAt > best.startedAt)) best = t;
+    return best;
+}
+app.get('/api/dob-in', viewerReadLimit, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const ref = featureFlags.tipLine && dobInWindowOpen() ? dobInRef() : null;
+    let armed = false, me = 'no_login';
+    if (req.headers['authorization']) {
+        const identity = resolveIdentity(req);
+        me = identity.error || 'ok';
+        if (!identity.error) {
+            dobInOverlaySeen.set(identity.userId, Date.now());
+            if (dobInOverlaySeen.size > 5000) dobInOverlaySeen.clear();
+            armed = !!ref && dobInIsArmed(identity.userId) && !dobInHasGuessed(identity.userId);
+        }
+    }
+    let until = 0;
+    if (ref) for (const t of tipTargets.values()) if (dobInTargetOpen(t)) until = Math.max(until, t.until);
+    res.json({
+        now: Date.now(),
+        active: !!ref,
+        walkId: ref ? ref.walkId : '',
+        startedAt: ref ? ref.startedAt : 0,
+        until: until,
+        armed: armed,
+        me: me   // 'ok', 'no_login', 'invalid_token' (secret mismatch) or 'identity_not_shared' - shown to the broadcaster by the overlay
+    });
+});
+
+// Called by the PANEL's CALL THE TIP LINE button. If this viewer has the Dob-In overlay running,
+// the call is held and the overlay asks them to click the perp ({ handedOver: true }). If not
+// (phones, no overlay) the panel goes on and makes the normal one-press tipLineCall.
+app.post('/api/dob-in/arm', queueIpLimit, (req, res) => {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        return res.status(status).json({ error: identity.error, message: identity.message });
+    }
+    if (!featureFlags.tipLine || !tipLineOpen()) {
+        return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
+    }
+    if (!dobInOverlayAlive(identity.userId)) return res.json({ handedOver: false });
+    if (dobInHasGuessed(identity.userId)) {
+        return res.status(409).json({ error: 'tip_dup', message: "You've had your go on this one." });
+    }
+    dobInArmed.set(identity.userId, Date.now());
+    if (dobInArmed.size > 5000) dobInArmed.clear();
+    res.json({ handedOver: true, message: 'Thank you, citizen! Now click on them on the stream before they get away.' });
+});
+
+app.post('/api/dob-in', queueIpLimit, (req, res) => {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        return res.status(status).json({ error: identity.error, message: identity.message });
+    }
+    if (!featureFlags.tipLine) return res.status(403).json({ error: 'not_allowed' });
+    const { walkId, x, y, vt } = req.body || {};
+    const nx = Number(x), ny = Number(y), nvt = Number(vt);
+    if (!isFinite(nx) || !isFinite(ny) || !isFinite(nvt) || nx < 0 || nx > 1 || ny < 0 || ny > 1) {
+        return res.status(400).json({ error: 'bad_click' });
+    }
+    tipPrune();
+    const ref = tipTargets.get(String(walkId || ''));
+    if (!ref || !dobInWindowOpen()) {
+        return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
+    }
+    // the time the viewer saw can't be ahead of the real one, nor more than the max delay behind
+    const realT = Date.now() - ref.startedAt;
+    if (nvt > realT + 1500 || nvt < realT - DOBIN_MAX_DELAY_MS - 1500) {
+        return res.status(400).json({ error: 'bad_time' });
+    }
+    if (dobInHasGuessed(identity.userId)) {
+        return res.status(409).json({ error: 'tip_dup', message: "You've had your go on this one." });
+    }
+    if (!dobInIsArmed(identity.userId)) {
+        return res.status(409).json({ error: 'not_armed', message: 'Press Call the tip line in the panel first.' });
+    }
+    if (queueUserOver(identity.userId)) {
+        return res.status(429).json({ error: 'rate_limited', message: 'Slow down a little and try again in a moment.' });
+    }
+    const openNow = new Set();
+    for (const t of tipTargets.values()) if (dobInTargetOpen(t)) openNow.add(t.walkId);
+    dobInGuessed.set(identity.userId, openNow);
+    if (dobInGuessed.size > 5000) dobInGuessed.clear();
+    dobInArmed.delete(identity.userId);
+
+    const clickAt = ref.startedAt + nvt;   // on the server's clock
+    const px = nx * (perpTracks.stage ? perpTracks.stage.canvasW : 1920), py = ny * (perpTracks.stage ? perpTracks.stage.canvasH : 1080);
+    let found = null, nearest = null;
+    for (const t of tipTargets.values()) {
+        if (!t.startedAt || Date.now() > t.until + DOBIN_MAX_DELAY_MS) continue;   // claimed ones too, so a late click on them says 'beaten to it'
+        const tt = clickAt - t.startedAt;
+        if (tt < -2000) continue;
+        const check = t.kind === 'peek' ? peekHit(t, tt, px, py) : dobInHit(t.perp, tt, px, py, t.geom);
+        if (check.offsetMs !== null && (nearest === null || Math.abs(check.offsetMs) < Math.abs(nearest))) nearest = check.offsetMs;
+        if (check.hit) {
+            // prefer a perp that's still up for grabs over one somebody's already dobbed in
+            const free = t.multi ? !(t.callers && t.callers.has(identity.userId)) : !t.claimedBy;
+            if (!found || (free && !found.free)) found = { t, check, free };
+        }
+    }
+    console.log('Dob-in: ' + (found ? 'HIT ' + found.t.perp + ' (' + found.t.kind + ')' : 'miss') + ' targets=' + openNow.size + ' offset=' + (found ? found.check.offsetMs : nearest));
+    if (!found) {
+        // Nobody there - Streamer.bot (Tip Line - Dob In Miss) cubes them for wasting Judges' time.
+        if (pendingActions.length < MAX_PENDING_ACTIONS) {
+            pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'dobInMiss',
+                payload: { walkId: ref.walkId }, queuedAt: new Date().toISOString() });
+        }
+        return res.json({ hit: false, offsetMs: nearest, message: "There's nobody where you pointed, citizen! You're cubed for wasting Judges' time." });
+    }
+
+    // A hit counts as a tip-line call for THAT perp - same rules as POST /api/queue-action tipLineCall.
+    const t = found.t;
+    if (t.multi) {
+        if (!t.callers) t.callers = new Set();
+        if (t.callers.has(identity.userId)) return res.status(409).json({ error: 'tip_dup', hit: true, message: "You've already called this one in." });
+        t.callers.add(identity.userId);
+    } else {
+        if (t.claimedBy) return res.status(409).json({ error: 'tip_taken', hit: true, message: 'Good eye - but someone beat you to it!' });
+        t.claimedBy = identity.userId;
+    }
+    if (pendingActions.length >= MAX_PENDING_ACTIONS) {
+        return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    }
+    pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'tipLineCall',
+        payload: { walkId: t.walkId, via: 'dobIn' }, queuedAt: new Date().toISOString() });
+    res.json({ hit: true, offsetMs: found.check.offsetMs, message: 'Got them! The Judges are on their way.' });
+});
+
+// ============================
+// CREW BOARD (added 2026-12-26, Big Heist rework step 1) - one shared picture of the current Big
+// Heist for the video overlay and the panel: every task, who's on it, its item, how tough it
+// looks for this crew (the game's words, never a number), and what's still missing.
+// Streamer.bot builds the raw board (Big Heist - Push Crew Board) from ActiveBigHeist /
+// ActiveBigHeistState and pushes it here; viewers read it with GET /api/crew-board and click to
+// take or leave a task (queued to Streamer.bot as the existing joinCrew / joinTask /
+// unassignTask / useItem panel actions, so Task Assignment and Use Item still decide everything).
+// Names and mugshots come from each player's own pushed data (store), and viewer ids never leave
+// the server - each viewer just sees isMe on their own entries.
+// ============================
+let crewBoard = null;                    // the last push, as sent (userIds kept server-side only)
+const crewBoardPending = new Map();      // taskKey -> Map(userId -> claimedAt): clicks not confirmed by a push yet
+const CREW_PENDING_MS = 20000;
+const CREW_PHASES = ['crewing', 'rpg', 'final', 'locked', 'running'];
+const CREW_CLAIM_PHASES = ['crewing', 'rpg', 'final'];
+const ODDS_WORDS = ['Easy', 'Routine', '50:50', 'Hard', 'Difficult', 'Herculean', 'Near Impossible'];
+const ROLE_NEED = { Safecracking: 'a safecracker', Hacker: 'a hacker', Driver: 'a driver', Forger: 'a forger', Acrobatics: 'an acrobat',
+    Muscle: 'some muscle', Medic: 'a medic', Mastermind: 'a mastermind', Disguise: 'a master of disguise', Bluff: 'a smooth talker',
+    Surveillance: 'a lookout', Demolitions: 'a demolitions expert', SmallWeapons: 'a shooter', Pickpocket: 'a pickpocket', Negotiator: 'a negotiator' };
+const ROBBERY_FOR_CATEGORY = { Tool: 'tools', Tech: 'tech', Weapon: 'weapons', Vehicle: 'vehicle', Explosive: 'explosives', Consumable: 'consumables', Gear: 'gear' };
+
+function crewStr(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+function crewHumanize(s) { return String(s || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase()); }
+
+// The Heist Layout Builder's layout (2026-12-26): where each task tile, its map spot and its item
+// sit, as fractions of the 1440x1080 map, plus the map file and an overall size. The panel draws
+// the task map from it.
+function cleanLayout(l) {
+    if (!l || typeof l !== 'object') return null;
+    const pt = (a) => Array.isArray(a) && a.length === 2 && a.every(n => Number.isFinite(Number(n))) ? [Math.max(-0.5, Math.min(1.5, Number(a[0]))), Math.max(-0.5, Math.min(1.5, Number(a[1])))] : null;
+    const tasks = {};
+    if (l.tasks && typeof l.tasks === 'object') {
+        for (const k of Object.keys(l.tasks).slice(0, 12)) {
+            const t = l.tasks[k] || {};
+            const card = pt(t.card), spot = pt(t.spot);
+            if (!card || !spot) continue;
+            tasks[crewStr(k, 60)] = { label: crewStr(t.label, 60), card, spot, item: pt(t.item) };
+        }
+    }
+    const v = l.vehicle && typeof l.vehicle === 'object' && pt(l.vehicle.card) ? { type: crewStr(l.vehicle.type, 40), card: pt(l.vehicle.card) } : null;
+    const scale = Number(l.scale);
+    return { map: crewStr(l.map, 120), scale: Number.isFinite(scale) && scale > 0.3 && scale < 2 ? scale : 1, tasks, vehicle: v };
+}
+
+function cleanCrewBoard(b) {
+    if (!b || typeof b !== 'object' || !b.active) return null;
+    const ids = (arr) => Array.isArray(arr) ? arr.map(x => crewStr(String(x), 40)).filter(Boolean).slice(0, 12) : [];
+    const who = (o) => (o && typeof o === 'object' && o.userId) ? { userId: crewStr(String(o.userId), 40), item: crewStr(o.item, 60) } : null;
+    const tasks = Array.isArray(b.tasks) ? b.tasks.slice(0, 12).map((t, i) => ({
+        taskKey: crewStr(t.taskKey, 60),
+        order: Number(t.order) || i + 1,
+        label: crewStr(t.label, 60),
+        description: crewStr(t.description, 300),
+        role: crewStr(t.role, 30) || 'ANY',
+        makeOrBreak: !!t.makeOrBreak,
+        crewNeeded: Number.isFinite(Number(t.crewNeeded)) ? Number(t.crewNeeded) : 1,   // -1 = any number
+        members: ids(t.members),
+        skillMatch: ids(t.skillMatch),           // members who have the task's skill
+        requiredItem: t.requiredItem ? crewStr(t.requiredItem, 60) : null,
+        requiredBy: who(t.requiredBy),           // who committed the required item
+        bonusBy: who(t.bonusBy),                 // an optional bonus item, if any
+        odds: ODDS_WORDS.includes(t.odds) ? t.odds : null,
+        need: Number.isFinite(Number(t.need)) ? Math.round(Number(t.need)) : null,   // (2026-12-28) roll needed after skill/items, for a smooth bar
+        result: ['success', 'fail', 'rolling'].includes(t.result) ? t.result : null
+    })).filter(t => t.taskKey) : [];
+    return {
+        active: true,
+        phase: CREW_PHASES.includes(b.phase) ? b.phase : 'crewing',
+        heistKey: crewStr(b.heistKey, 60),
+        heistName: crewStr(b.heistName, 80),
+        location: crewStr(b.location, 120),
+        description: crewStr(b.description, 600),
+        reward: Number(b.reward) || 0,
+        tier: Number(b.tier) || 0,
+        crewName: crewStr(b.crewName, 80),
+        finalEndsAt: Number(b.finalEndsAt) || 0,          // ms epoch - the shrinking bar empties then
+        finalStartedAt: Number(b.finalStartedAt) || 0,
+        requiredVehicle: b.requiredVehicle ? crewStr(b.requiredVehicle, 60) : null,
+        getawayBy: who(b.getawayBy),
+        crew: ids(b.crew),                                 // everyone in the heist crew
+        wallySquad: !!b.wallySquad,                        // feature switch - off for launch
+        layout: cleanLayout(b.layout),
+        tasks,
+        updatedAt: Date.now()
+    };
+}
+
+app.post('/api/push-crew-board', (req, res) => {
+    if (!secretOk(req.headers['x-push-secret'], PUSH_SECRET)) return res.status(401).json({ error: 'Invalid push secret' });
+    crewBoard = cleanCrewBoard(req.body);
+    // a push is the truth: drop pending clicks it now shows, and any that are too old
+    const now = Date.now();
+    for (const [taskKey, m] of crewBoardPending) {
+        const t = crewBoard && crewBoard.tasks.find(x => x.taskKey === taskKey);
+        for (const [uid, at] of m) if (now - at > CREW_PENDING_MS || (t && t.members.includes(uid))) m.delete(uid);
+        if (!m.size) crewBoardPending.delete(taskKey);
+    }
+    if (!crewBoard) crewBoardPending.clear();
+    res.json({ ok: true });
+});
+
+function crewPerson(uid, meId) {
+    const p = store[uid] || {};
+    const hasShot = !!(p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0'));
+    return {
+        name: p.name || 'A perp',
+        mugshot: hasShot ? 'https://grumpybattersby.github.io/big-heist-extension/mugshots/' + encodeURIComponent(uid) + '.png?v=' + encodeURIComponent(p.mugshotVersion || '0') : null,
+        isMe: !!meId && uid === meId
+    };
+}
+function crewHasMugshot(uid) {
+    const p = store[uid];
+    return !!(p && (p.mugshotHash || (p.mugshotVersion && p.mugshotVersion !== '0')));
+}
+function crewOwns(uid, baseItem) {
+    const inv = (store[uid] && store[uid].inventory) || {};
+    return Object.keys(inv).some(k => inv[k] > 0 && (k === baseItem || k.split('_')[0] === baseItem || k.startsWith(baseItem + '_')));
+}
+// "No Safe Cracking Kit yet - rob the Robotics Toolshop" (or the kind of job, when this block has none)
+function crewItemHint(item) {
+    const cat = itemCatalog && itemCatalog[item] && itemCatalog[item].category;
+    const robCat = ROBBERY_FOR_CATEGORY[cat];
+    const place = robCat && currentBlockData.locations && currentBlockData.locations[robCat];
+    const name = crewHumanize(item);
+    if (place) return 'No ' + name + ' yet - rob the ' + place + ', or try Jean\'s.';
+    if (robCat) return 'No ' + name + ' yet - try a ' + robCat + ' job when the team moves on, or Jean\'s.';
+    return 'No ' + name + ' yet - try Jean\'s.';
+}
+
+function crewBoardView(meId) {
+    if (!crewBoard) return { active: false };
+    const b = crewBoard, now = Date.now();
+    const tasks = b.tasks.slice().sort((x, y) => x.order - y.order).map(t => {
+        const pend = crewBoardPending.get(t.taskKey);
+        const pendingIds = pend ? [...pend.keys()].filter(u => !t.members.includes(u)) : [];
+        const filled = t.members.length + pendingIds.length;
+        const missing = [];
+        if (t.crewNeeded !== -1 && filled < t.crewNeeded) missing.push('Needs ' + (ROLE_NEED[t.role] || 'someone'));
+        if (t.requiredItem && !t.requiredBy) missing.push(crewItemHint(t.requiredItem));
+        return {
+            taskKey: t.taskKey,
+            label: t.label || crewHumanize(t.taskKey),
+            description: t.description,
+            role: t.role,
+            makeOrBreak: t.makeOrBreak,
+            crewNeeded: t.crewNeeded,
+            crewFilled: filled,
+            full: t.crewNeeded !== -1 && filled >= t.crewNeeded,
+            members: t.members.map(u => Object.assign(crewPerson(u, meId), { skillMatch: t.skillMatch.includes(u) }))
+                .concat(pendingIds.map(u => Object.assign(crewPerson(u, meId), { pending: true }))),
+            item: t.requiredItem ? { name: t.requiredItem, label: crewHumanize(t.requiredItem), filled: !!t.requiredBy,
+                byName: t.requiredBy ? crewPerson(t.requiredBy.userId, meId).name : null, byMe: !!(t.requiredBy && t.requiredBy.userId === meId),
+                iOwn: !!meId && !t.requiredBy && crewOwns(meId, t.requiredItem) } : null,
+            odds: t.odds,
+            need: t.need,
+            result: t.result,
+            missing
+        };
+    });
+    const ready = tasks.filter(t => !t.missing.length).length;
+    const view = {
+        active: true, now, phase: b.phase,
+        heistKey: b.heistKey, heistName: b.heistName, location: b.location, description: b.description,
+        reward: b.reward, tier: b.tier, crewName: b.crewName,
+        finalStartedAt: b.finalStartedAt, finalEndsAt: b.finalEndsAt,
+        getaway: { required: b.requiredVehicle, requiredLabel: b.requiredVehicle ? crewHumanize(b.requiredVehicle) : null,
+            filled: !!b.getawayBy, item: b.getawayBy ? crewHumanize(b.getawayBy.item) : null,
+            byName: b.getawayBy ? crewPerson(b.getawayBy.userId, meId).name : null, byMe: !!(b.getawayBy && b.getawayBy.userId === meId),
+            missing: b.requiredVehicle && !b.getawayBy ? crewItemHint(b.requiredVehicle) : null },
+        tasksReady: ready, tasksTotal: tasks.length,
+        canClaim: CREW_CLAIM_PHASES.includes(b.phase),
+        layout: b.layout || null,
+        tasks
+    };
+    if (meId) {
+        view.me = { hasMugshot: crewHasMugshot(meId), inCrew: b.crew.includes(meId),
+            myTasks: tasks.filter(t => t.members.some(m => m.isMe)).map(t => t.taskKey) };
+    }
+    return view;
+}
+
+// (2026-12-28) PRESENCE: how many viewers have the extension open right now. Every overlay polls
+// /api/crew-board and /api/my-data every few seconds, so a viewer seen in the last 60 s has it open.
+// Counted by Twitch's opaque viewer id (works even if they haven't shared their identity); Matt's
+// own test page and the broadcaster aren't counted. Streamer.bot reads the number from /api/presence.
+const presenceSeen = new Map();   // opaque id -> last seen ms
+function notePresence(req) {
+    try {
+        if (req.headers['x-test-panel']) return;
+        const h = req.headers['authorization'];
+        if (!h || !h.startsWith('Bearer ')) return;
+        const tok = h.substring(7);
+        let d = null;
+        try { d = jwt.verify(tok, Buffer.from(EXT_SECRET, 'base64'), { algorithms: ['HS256'] }); }
+        catch (e) { if (process.env.EXT_SECRET_DOBIN) { try { d = jwt.verify(tok, Buffer.from(process.env.EXT_SECRET_DOBIN, 'base64'), { algorithms: ['HS256'] }); } catch (e2) { d = null; } } }
+        if (!d || d.role === 'broadcaster') return;
+        const id = String(d.opaque_user_id || d.user_id || '');
+        if (!id) return;
+        presenceSeen.set(id, Date.now());
+        if (presenceSeen.size > 5000) for (const [k, t] of presenceSeen) if (Date.now() - t > 120000) presenceSeen.delete(k);
+    } catch (e) { }
+}
+function presenceCount(windowMs) {
+    const now = Date.now(); let n = 0, named = 0;
+    for (const [k, t] of presenceSeen) if (now - t <= windowMs) { n++; if (!k.startsWith('A')) named++; }
+    return { open: n, loggedIn: named };
+}
+app.get('/api/presence', (req, res) => {
+    if (!secretOk(req.headers['x-push-secret'], PUSH_SECRET)) return res.status(401).json({ error: 'unauthorized' });
+    res.set('Cache-Control', 'no-store');
+    res.json(Object.assign({ windowSeconds: 60 }, presenceCount(60000)));
+});
+
+app.get('/api/crew-board', viewerReadLimit, (req, res) => {
+    notePresence(req);
+    res.set('Cache-Control', 'no-store');
+    let meId = null;
+    if (req.headers['authorization']) {
+        const identity = resolveIdentity(req);
+        if (!identity.error) meId = identity.userId;
+    }
+    res.json(crewBoardView(meId));
+});
+
+function crewQueue(uid, type, payload, platform) {
+    if (pendingActions.length >= MAX_PENDING_ACTIONS) return false;
+    pendingActions.push({ id: nextActionId++, userId: uid, type, payload: payload || {}, queuedAt: new Date().toISOString() });
+    return true;
+}
+function crewAuth(req, res) {
+    const identity = resolveIdentity(req);
+    if (identity.error) {
+        const status = identity.error === 'identity_not_shared' || identity.error === 'invalid_session' ? 403 : 401;
+        res.status(status).json({ error: identity.error, message: identity.message });
+        return null;
+    }
+    if (!featureFlags.bigHeist) { res.status(403).json({ error: 'not_allowed', message: 'The Big Heist is switched off right now.' }); return null; }
+    if (!crewBoard) { res.status(409).json({ error: 'no_heist', message: 'No Big Heist is being planned right now.' }); return null; }
+    if (!CREW_CLAIM_PHASES.includes(crewBoard.phase)) { res.status(409).json({ error: 'locked', message: 'Too late - the crew is locked in.' }); return null; }
+    if (queueUserOver(identity.userId)) { res.status(429).json({ error: 'rate_limited', message: 'Slow down a little and try again in a moment.' }); return null; }
+    return identity;
+}
+
+// Take a task: "I'll do that". Needs a mugshot first (Heist - Pick Mugshot). Joins the crew too if
+// needed. The first click wins a slot - a click that would overfill the task is refused here, and
+// Task Assignment checks again in Streamer.bot.
+app.post('/api/crew-board/claim', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const taskKey = crewStr((req.body || {}).taskKey, 60);
+    const t = crewBoard.tasks.find(x => x.taskKey === taskKey);
+    if (!t) return res.status(400).json({ error: 'bad_task' });
+    if (!crewHasMugshot(uid)) return res.status(409).json({ error: 'needs_mugshot', message: 'Get your mugshot taken first - then you can join the job.' });
+    const pend = crewBoardPending.get(taskKey) || new Map();
+    if (t.members.includes(uid) || pend.has(uid)) return res.json({ ok: true, already: true });
+    const filled = t.members.length + [...pend.keys()].filter(u => !t.members.includes(u)).length;
+    if (t.crewNeeded !== -1 && filled >= t.crewNeeded) return res.status(409).json({ error: 'task_full', message: 'Someone beat you to it - that one\'s full.' });
+    if (!crewBoard.crew.includes(uid) && !crewQueue(uid, 'joinCrew', {}, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    if (!crewQueue(uid, 'joinTask', { taskKey }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    pend.set(uid, Date.now()); crewBoardPending.set(taskKey, pend);
+    res.json({ ok: true, message: 'You\'re on it.' });
+});
+
+app.post('/api/crew-board/leave', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const taskKey = crewStr((req.body || {}).taskKey, 60);
+    const t = crewBoard.tasks.find(x => x.taskKey === taskKey);
+    if (!t) return res.status(400).json({ error: 'bad_task' });
+    const pend = crewBoardPending.get(taskKey);
+    if (pend) pend.delete(uid);
+    if (!t.members.includes(uid)) return res.json({ ok: true });
+    if (!crewQueue(uid, 'unassignTask', { taskKey }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    res.json({ ok: true, message: 'You\'ve stepped off that one.' });
+});
+
+// Put your own item on a task (or the getaway) - the same "<item> for <task>" Use Item takes from the panel.
+app.post('/api/crew-board/give-item', queueIpLimit, (req, res) => {
+    const identity = crewAuth(req, res); if (!identity) return;
+    const uid = identity.userId;
+    const target = crewStr((req.body || {}).taskKey, 60);
+    let item = null;
+    if (target === 'getaway') item = crewStr((req.body || {}).item, 60) || crewBoard.requiredVehicle;
+    else { const t = crewBoard.tasks.find(x => x.taskKey === target); if (!t) return res.status(400).json({ error: 'bad_task' }); item = t.requiredItem; }
+    if (!item) return res.status(400).json({ error: 'no_item' });
+    if (!crewOwns(uid, item)) return res.status(409).json({ error: 'not_owned', message: 'You haven\'t got a ' + crewHumanize(item) + '.' });
+    if (!crewQueue(uid, 'useItem', { itemForDestination: item + ' for ' + target }, identity.platform)) return res.status(503).json({ error: 'queue_full', message: 'The game is busy - try again shortly.' });
+    res.json({ ok: true, message: crewHumanize(item) + ' handed over.' });
 });
 
 // ============================
@@ -356,7 +919,7 @@ app.post('/api/push-data', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying } = req.body;
+    const { userId, name, points, kudos, inventory, skills, lastCrime, crimeStatus, cubeReleaseAt, achievements, pendingMugshotPick, candidateHashes, candidatePool, profileImageUrl, mugshotVersion, mugshotHash, panelOverride, pickpocketedTargets, isTestAccount, pickpocketNotice, shopBannedUntil, offendedBannedUntil, personalHeat, showHeat, isLayingLow, heatReducingItems, robberyAttemptsRemaining, bigHeist, pendingItemMove, pendingBagmanChoice, bagmanResultNotice, mugshotPickError, heistRunning, assignedJudgeName, judgeIsPlaying, isWatchingJudge, assignedPerpName, perpIsPlaying } = req.body;
 
     if (!userId) {
         return res.status(400).json({ error: 'userId is required' });
@@ -385,6 +948,9 @@ app.post('/api/push-data', (req, res) => {
         // correct rather than trusting a bare 200 OK from GitHub Pages, whose CDN can serve
         // stale-but-successful responses for a while after a real upload/delete.
         candidateHashes: candidateHashes || [],
+        // (2026-12-27) the 3 faces as pool pictures, e.g. ["Male/11", ...] - they're already on Pages under pool/, so they show at once
+        candidatePool: candidatePool || [],
+        profileImageUrl: profileImageUrl || '',
         mugshotVersion: mugshotVersion || '0',
         // Same ground-truth verification, but for the final claimed mugshot - computed by
         // Pick Mugshot at claim time.
@@ -436,6 +1002,9 @@ app.post('/api/push-data', (req, res) => {
 // DELETE DATA - called when a perp's status is reset (e.g. Debug - Remove Perp Status),
 // so the panel doesn't keep showing stale data for someone who's no longer a perp
 // ============================
+// (2026-12-27) restart recovery - see the my-data not-found branch
+let removedSinceBoot = {}, resyncAskedAt = {};
+
 app.post('/api/delete-data', (req, res) => {
     const providedSecret = req.headers['x-push-secret'];
     if (!secretOk(providedSecret, PUSH_SECRET)) {
@@ -449,6 +1018,7 @@ app.post('/api/delete-data', (req, res) => {
 
     delete store[userId];
     saveStore();
+    removedSinceBoot[userId] = Date.now();
 
     res.json({ success: true });
 });
@@ -569,6 +1139,17 @@ app.get('/api/youtube-link/status', viewerReadLimit, (req, res) => {
 // so downstream code never needs to care which path got it there.
 // ============================
 function resolveIdentity(req) {
+    // TEST KEY (added 2026-12-28): lets Matt's OBS test page (heist_board_test.html) use his own
+    // real sheet without going live, since a page in OBS has no Twitch login. Only works when both
+    // TEST_PANEL_SECRET (at least 24 characters) and TEST_PANEL_USER_ID are set on Render; remove
+    // either setting to switch it off. Anyone holding the key acts as that one user, so keep it private.
+    const testKey = req.headers['x-test-panel'];
+    if (testKey && process.env.TEST_PANEL_SECRET && process.env.TEST_PANEL_USER_ID && process.env.TEST_PANEL_SECRET.length >= 24) {
+        const a = Buffer.from(String(testKey)), b = Buffer.from(process.env.TEST_PANEL_SECRET);
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return { userId: process.env.TEST_PANEL_USER_ID };
+        return { error: 'invalid_token', message: 'Invalid test key' };
+    }
+
     const ytSessionToken = req.headers['x-yt-session'];
     if (ytSessionToken) {
         const session = youtubeLinkSessions[ytSessionToken];
@@ -588,7 +1169,15 @@ function resolveIdentity(req) {
     try {
         decoded = jwt.verify(token, Buffer.from(EXT_SECRET, 'base64'), { algorithms: ['HS256'] });
     } catch (err) {
-        return { error: 'invalid_token', message: 'Invalid or expired token' };
+        // DOB-IN (added 2026-12-25): the click-on-stream overlay is its own small extension
+        // ("Big Heist Dob-In"), because Twitch only lets one extension sit in one slot. Its viewers'
+        // logins are signed with that extension's secret, set on Render as EXT_SECRET_DOBIN.
+        decoded = null;
+        if (process.env.EXT_SECRET_DOBIN) {
+            try { decoded = jwt.verify(token, Buffer.from(process.env.EXT_SECRET_DOBIN, 'base64'), { algorithms: ['HS256'] }); }
+            catch (err2) { decoded = null; }
+        }
+        if (!decoded) return { error: 'invalid_token', message: 'Invalid or expired token' };
     }
 
     // decoded.user_id is only present if the viewer has granted "share your Twitch user ID"
@@ -606,6 +1195,7 @@ function resolveIdentity(req) {
 // (link-code session token) - see resolveIdentity() above for how either path is verified.
 // ============================
 app.get('/api/my-data', viewerReadLimit, (req, res) => {
+    notePresence(req);
     // This endpoint is per-viewer and personalized - caching it (whether by the browser,
     // Twitch's CDN, or any proxy in between) would serve one viewer's data to another,
     // or stale data after an update. Always disallow caching here.
@@ -624,8 +1214,18 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
     const live = computeEffectiveLive();
 
     if (!perpData) {
+        // (2026-12-27) A Render restart or deploy wipes the store, so a viewer who already has
+        // a perp comes back "not found" until Streamer.bot pushes them again. Ask Streamer.bot
+        // (Process Panel Actions, "resync") to push this viewer now - at most once every 30 s per
+        // viewer. Streamer.bot ignores it for anyone who isn't really a perp.
+        const removed = !!removedSinceBoot[identity.userId];
+        if (!removed && Date.now() - (resyncAskedAt[identity.userId] || 0) > 30000 && pendingActions.length < MAX_PENDING_ACTIONS) {
+            resyncAskedAt[identity.userId] = Date.now();
+            pendingActions.push({ id: nextActionId++, userId: identity.userId, type: 'resync', payload: {}, queuedAt: new Date().toISOString() });
+        }
         return res.json({
             found: false,
+            removed: removed,
             live: live,
             heistVote: heistVote,
             blockWar: blockWar,
@@ -659,6 +1259,8 @@ app.get('/api/my-data', viewerReadLimit, (req, res) => {
         achievements: perpData.achievements,
         pendingMugshotPick: perpData.pendingMugshotPick || false,
         candidateHashes: perpData.candidateHashes || [],
+        candidatePool: perpData.candidatePool || [],
+        profileImageUrl: perpData.profileImageUrl || '',
         mugshotVersion: perpData.mugshotVersion || '0',
         mugshotHash: perpData.mugshotHash || '',
         panelOverride: perpData.panelOverride || null,
@@ -788,11 +1390,20 @@ app.post('/api/current-block', (req, res) => {
         return res.status(401).json({ error: 'Invalid push secret' });
     }
 
-    const { block, locations, difficultyMultiplier } = req.body;
+    const { block, locations, difficultyMultiplier, crewCall } = req.body;
     currentBlockData = {
         block: typeof block === 'string' ? block : null,
         locations: (locations && typeof locations === 'object') ? locations : {},
-        difficultyMultiplier: typeof difficultyMultiplier === 'number' ? difficultyMultiplier : 1.0
+        difficultyMultiplier: typeof difficultyMultiplier === 'number' ? difficultyMultiplier : 1.0,
+        // (2026-12-27) where the crew badge is on the heist board (middle while Cranky says "join the crew", then its corner),
+        // so the overlay can make it clickable
+        crewCall: (crewCall && typeof crewCall === 'object') ? {
+            state: crewCall.state === 'center' || crewCall.state === 'corner' ? crewCall.state : null,
+            heistKey: typeof crewCall.heistKey === 'string' ? crewCall.heistKey : '',
+            corner: Array.isArray(crewCall.corner) ? crewCall.corner.slice(0, 3).map(Number) : null,
+            // (2026-12-27) task card spots on the board [{k: taskKey, r: [x, y, w, h]}], so the overlay can make the cards clickable
+            tasks: Array.isArray(crewCall.tasks) ? crewCall.tasks.slice(0, 12).filter(t => t && typeof t.k === 'string' && Array.isArray(t.r)).map(t => ({ k: t.k.slice(0, 60), r: t.r.slice(0, 4).map(Number), i: Array.isArray(t.i) ? t.i.slice(0, 4).map(Number) : null })) : []
+        } : null
     };
 
     res.json({ success: true });
@@ -801,8 +1412,15 @@ app.post('/api/current-block', (req, res) => {
 app.get('/api/current-block', (req, res) => {
     // Public, no auth needed - which Block is currently active isn't sensitive per-viewer data.
     res.set('Cache-Control', 'no-store');
+    // (2026-12-27) a restart forgets the place - ask Streamer.bot (Process Panel Actions, "resyncBlock")
+    // to push it again, at most once every 30 seconds
+    if (!currentBlockData.block && Date.now() - blockResyncAskedAt > 30000 && pendingActions.length < MAX_PENDING_ACTIONS) {
+        blockResyncAskedAt = Date.now();
+        pendingActions.push({ id: nextActionId++, userId: 'system', type: 'resyncBlock', payload: {}, queuedAt: new Date().toISOString() });
+    }
     res.json(currentBlockData);
 });
+let blockResyncAskedAt = 0;
 
 // Called by the PANEL (authenticated the same way as /api/my-data - Twitch JWT or YouTube
 // link-code session, so nobody can queue an action pretending to be someone else). Now stamps
@@ -815,7 +1433,7 @@ app.post('/api/queue-action', queueIpLimit, (req, res) => {
         return res.status(status).json({ error: identity.error, message: identity.message });
     }
 
-    const { type, payload } = req.body;
+    let { type, payload } = req.body;
     if (!type || typeof type !== 'string' || type.length > 60) {
         return res.status(400).json({ error: 'type is required' });
     }
@@ -840,21 +1458,26 @@ app.post('/api/queue-action', queueIpLimit, (req, res) => {
     if (type === 'tipLineCall') {
         if (!featureFlags.tipLine) return res.status(403).json({ error: 'not_allowed' });
         const wid = payload && payload.walkId ? String(payload.walkId) : '';
-        if (!tipLine.active || wid !== tipLine.walkId || Date.now() >= tipLine.until) {
+        tipPrune();
+        // several perps can be up at once: use the one asked for if it's still open, otherwise the newest open one
+        let t = tipTargets.get(wid);
+        if (!tipTargetOpen(t)) t = tipNewestOpen();
+        if (!t) {
             return res.status(409).json({ error: 'tip_closed', message: 'Too late - that perp has gone.' });
         }
-        if (tipLine.multi) {
-            if (!tipLine.callers) tipLine.callers = new Set();
-            if (tipLine.callers.has(identity.userId)) {
+        if (t.multi) {
+            if (!t.callers) t.callers = new Set();
+            if (t.callers.has(identity.userId)) {
                 return res.status(409).json({ error: 'tip_dup', message: "You've already called this one in." });
             }
-            tipLine.callers.add(identity.userId);
+            t.callers.add(identity.userId);
         } else {
-            if (tipLine.claimedBy) {
+            if (t.claimedBy) {
                 return res.status(409).json({ error: 'tip_taken', message: 'Someone beat you to it!' });
             }
-            tipLine.claimedBy = identity.userId;
+            t.claimedBy = identity.userId;
         }
+        payload = Object.assign({}, payload, { walkId: t.walkId });
     }
 
     pendingActions.push({
