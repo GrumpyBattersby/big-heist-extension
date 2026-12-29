@@ -336,9 +336,29 @@
       .then(res => res.json().catch(() => ({})).then(data => ({ status: res.status, data })));
   }
 
+  // (2026-12-28) card moves are kept locally and sent to the server in one go every 10 seconds
+  // (and when the board closes), instead of one request per drag - fewer "slow down" messages.
+  const pendingMoves = new Map(); let moveTimer = null;
+  function queueMoves(moves) { moves.forEach(m => pendingMoves.set(m.id, { id: m.id, x: m.x, y: m.y })); if (!moveTimer) moveTimer = setTimeout(flushMoves, 10000); }
+  function flushMoves() { clearTimeout(moveTimer); moveTimer = null; if (!pendingMoves.size) return; const moves = [...pendingMoves.values()]; pendingMoves.clear(); op({ op: 'move', moves }); }
+  window.addEventListener('beforeunload', () => { try { flushMoves(); } catch (e) {} });
+  // (2026-12-28) one editor per scenario (the server holds the lock; it frees after 30s of doing nothing)
+  let locks = {};
+  function renderLock() {
+    const btn = document.getElementById('editBtn'), meEl = document.getElementById('bMe');
+    if (!btn || !me) return;
+    let sc = null; try { sc = myScenario(); } catch (e) { sc = null; }  // board may not be loaded yet - never let this break the rest of the render
+    const who = sc ? locks[sc] : null, mine = who && who === me.name, other = who && !mine;
+    btn.textContent = mine ? 'Done editing' : other ? who + ' is editing' : 'Edit';
+    btn.disabled = !!(other && !me.isGM);
+    btn.classList.toggle('on', !!mine);
+    if (meEl) { meEl.innerHTML = who ? '&#128274; ' + esc(who) + ' is editing' : 'Nobody is editing'; meEl.classList.toggle('locked', !!who); }  // white when free, orange with a padlock when someone's editing
+    if (cy && !OBS) cy.autoungrabify(!!(other && !me.isGM));
+  }
   function applyBoard(b) {
     if (!b) return;
     state = b;
+    if (pendingMoves.size) (state.items || []).forEach(i => { const m = pendingMoves.get(i.id); if (m) { i.x = m.x; i.y = m.y; } });  // keep unsent moves
     // New announcements (e.g. "the GM added a case file") pop up once, never the old ones.
     const evs = b.events || [];
     const newest = evs.length ? Math.max(...evs.map(e => e.at)) : 0;
@@ -361,6 +381,7 @@
         if (data.catalog) { RECORDS = data.catalog; reindex(); cat = data.cat; changed = true; }
         if (data.board) { applyBoard(data.board); changed = true; }
         if (data.gm && JSON.stringify(data.gm) !== JSON.stringify(gm)) { gm = data.gm; changed = true; }
+        if (data.locks) { locks = data.locks; try { renderLock(); } catch (e) { console.error('lock display', e); } }  // (2026-12-28) after the GM data, and never allowed to stop it
         rev = data.rev;
         if (!loaded) { loaded = true; applyView(true); }
         if (changed) renderAll();
@@ -374,6 +395,7 @@
     return api(B.api + '/op', { method: 'POST', body: JSON.stringify(body) })
       .then(({ status, data }) => {
         setOnline(true);
+        if (data && data.locks) { locks = data.locks; try { renderLock(); } catch (e) {} }
         if (status !== 200 || !data.ok) { announce((data && data.message) || 'That didn\'t save. Try again.'); return null; }
         applyBoard(data.board); rev = data.rev;
         if (data.gm) gm = data.gm;
@@ -435,9 +457,14 @@
     clockTimer = setInterval(updateFoot, 30000);
   }
   function close() {
+    flushMoves();
     isOpen = false;
     clearInterval(pollTimer); clearInterval(clockTimer);
-    if (root) root.hidden = true;
+    // (2026-12-28) closing plays the opening in reverse (slides out clear of the sheet, goes behind it, shrinks away)
+    if (root && root.classList.contains('cbFly')) {
+      root.classList.remove('cbFly'); void root.offsetWidth; root.classList.add('cbBack');
+      setTimeout(() => { root.classList.remove('cbBack'); if (!isOpen) root.hidden = true; }, 1300);
+    } else if (root) root.hidden = true;
     endArrow && endArrow();
   }
   let clockTimer = null;
@@ -472,26 +499,32 @@
         <div class="sub"><span class="readout">${B.readout}</span><span class="kicker">Shared by every team</span></div>
         <div class="search">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg>
-          <input class="field" id="bSearch" type="search" placeholder="Find a card" list="cbNames" autocomplete="off">
+          <input class="field" id="bSearch" type="text" placeholder="Find a card" autocomplete="off">
+          <div class="b-sug" id="bSug" hidden></div>
           <datalist id="cbNames"></datalist>
         </div>
         <button class="btn" id="arrowBtn" title="Shortcut: A">Draw arrow</button>
         <button class="btn" id="pinBtn">Add a card</button>
         <button class="btn" id="mineBtn">My scenario</button>
         <button class="btn" id="fitBtn">Fit board</button>
+        <button class="btn" id="tidyBtn" title="Lay the cards out neatly to fill the board">Tidy board</button>
+        <button class="btn" id="untidyBtn" hidden>Undo tidy</button>
         <span class="grow"></span>
         <span class="me" id="bMe"></span>
-        <span class="head-tools"><button class="x-close gm" id="bGm" hidden>GM tools</button><button class="x-close" data-close>Close</button></span>
+        <span class="head-tools"><button class="x-close gm" id="bGm" hidden>GM tools</button><button class="btn" id="editBtn">Edit</button><button class="x-close" data-close>Close</button></span>
       </div>
       <div class="canvas-wrap">
         <div id="cy" aria-label="Investigation board"></div>
         <div class="holo-floor" aria-hidden="true"></div>
         <div class="holo-sweep" aria-hidden="true"></div>
         <div class="overlay-left">
+          <button type="button" class="btn small key-btn" id="keyBtn">Key &#9662;</button>
+          <div class="key-body">
           <span class="caption">Show arrows</span>
           <div id="teamToggles" style="display:grid;gap:8px"></div>
           <span class="caption" style="margin-top:6px">Frame colour</span>
           <div class="legend" id="legend"></div>
+          </div>
         </div>
         <div class="status" id="status" hidden></div>
         <div class="obs-caption" id="obsCaption" hidden></div>
@@ -604,7 +637,7 @@
     const teamLabel = t && tName(t) !== me.name ? ' · ' + teamWord(t) : '';
     const html = `${dot(t || 'none')}${esc(me.name)}${teamLabel}${sc && me.team ? ' · ' + esc(caseOf(sc).name) : ''}`;
     $('pMe').innerHTML = html;
-    $('bMe').innerHTML = html;
+    try { renderLock(); } catch (e) { console.error('lock display', e); }
     $('pGm').hidden = !me.isGM;
     $('bGm').hidden = !me.isGM;
   }
@@ -1331,7 +1364,7 @@
     cyEl.style.backgroundSize = 'cover, cover';
     cyEl.style.backgroundPosition = 'center, center';
     cyEl.style.backgroundRepeat = 'no-repeat, no-repeat';
-    const ink = '#050608', yellow = '#ffd21f', captionInk = '#ffe14a', blue = '#0b2a86', readout = '#66fbfd';
+    const ink = '#050608', yellow = '#ffcc00', captionInk = '#ffe14a', blue = '#0b2a86', readout = '#ffcc00';  /* (2026-12-28) panel yellow instead of cyan */
     cy = cytoscape({
       container: cyEl,
       elements: elements(),
@@ -1342,18 +1375,18 @@
         // Everything on the board is projected light: see-through hologram pictures in thin glowing
         // frames, glowing labels with no solid boxes, glowing team-coloured beams between cards.
         { selector: 'node', style: {
-          'background-color': '#0a5a8a', 'background-opacity': 0.12, 'shape': 'round-rectangle', 'width': 96, 'height': 96,
+          'background-color': '#0d1118', 'background-opacity': 0.6, 'shape': 'rectangle', 'width': 96, 'height': 96,
           'background-image': 'data(img)', 'background-fit': 'cover', 'background-clip': 'node', 'background-image-crossorigin': 'null',
           // The original artwork, just slightly see-through so the city glows through it.
           'background-image-opacity': 0.8,
           'border-width': 2, 'border-color': 'data(frame)', 'border-opacity': 0.95,
-          'outline-width': 1, 'outline-color': readout, 'outline-opacity': 0.45, 'outline-offset': 4,
-          'underlay-color': readout, 'underlay-opacity': 0.14, 'underlay-padding': 16, 'underlay-shape': 'round-rectangle',
-          'label': 'data(label)', 'color': '#c9fbff', 'font-family': 'Teko, Arial Narrow, sans-serif', 'text-transform': 'uppercase',
-          'font-size': 19, 'font-weight': 600, 'text-valign': 'bottom', 'text-margin-y': 10,
+          'outline-width': 0, 'outline-color': readout, 'outline-opacity': 0.45, 'outline-offset': 4,
+          'underlay-color': '#000', 'underlay-opacity': 0, 'underlay-padding': 6, 'underlay-shape': 'rectangle',  /* (2026-12-28) no shadow behind cards */
+          'label': 'data(label)', 'color': '#e8eef6', 'font-family': 'Orbitron, sans-serif', 'text-transform': 'uppercase',
+          'font-size': 12, 'font-weight': 700, 'text-valign': 'bottom', 'text-margin-y': 10,
           'text-wrap': 'wrap', 'text-max-width': 150,
-          'text-background-color': '#03213d', 'text-background-opacity': 0.35, 'text-background-padding': 4, 'text-background-shape': 'round-rectangle',
-          'text-border-width': 1, 'text-border-color': readout, 'text-border-opacity': 0.5,
+          'text-background-color': '#0d1118', 'text-background-opacity': 0.85, 'text-background-padding': 3, 'text-background-shape': 'rectangle',
+          'text-border-width': 1, 'text-border-color': '#2d3a4f', 'text-border-opacity': 1,
           'transition-property': 'opacity, underlay-opacity', 'transition-duration': '200ms' } },
         { selector: 'node[?tall]', style: { 'width': 62, 'height': 119, 'background-position-y': '0%' } },
         // Flagged people: the stamp is a second picture laid over the artwork.
@@ -1384,38 +1417,38 @@
         { selector: 'node[?famPerson]', style: { 'text-wrap': 'wrap', 'line-height': 1.05 } },
         { selector: 'node[?lead]', style: { 'border-style': 'dashed', 'border-color': yellow, 'outline-color': yellow, 'underlay-color': yellow, 'underlay-opacity': 0.12 } },
         { selector: 'node[?isCase]', style: {
-          'background-color': '#0a6ea8', 'background-opacity': 0.07, 'background-image': 'none',
-          'shape': 'round-rectangle', 'border-width': 'data(bw)', 'border-style': 'solid', 'border-color': 'data(tc)', 'border-opacity': 0.9,
-          'outline-width': 'data(ow)', 'outline-color': 'data(tc2)', 'outline-opacity': 0.85, 'outline-offset': 5,
-          'underlay-color': 'data(tc)', 'underlay-opacity': 0.1, 'underlay-padding': 12,
+          'background-color': '#000000', 'background-opacity': 0.5, 'background-image': 'none',  /* (2026-12-28) neutral near-black, no blue; panel colours: dark fill, yellow edge */
+          'shape': 'rectangle', 'border-width': 2, 'border-style': 'solid', 'border-color': '#ffcc00', 'border-opacity': 1,
+          'outline-width': 0, 'outline-color': 'data(tc2)', 'outline-opacity': 0.85, 'outline-offset': 5,
+          'underlay-color': '#000', 'underlay-opacity': 0, 'underlay-padding': 12,
           'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -18,
-          'color': '#effeff', 'font-family': '"Black Ops One", Impact, sans-serif', 'font-size': 24, 'font-weight': 400, 'text-transform': 'none',
+          'color': '#ffcc00', 'font-family': 'Orbitron, sans-serif', 'font-size': 22, 'font-weight': 800, 'text-transform': 'none',
           'line-height': 1.35, 'text-justification': 'center',
-          'text-background-color': '#03182e', 'text-background-opacity': 0.82, 'text-background-padding': 10, 'text-background-shape': 'round-rectangle',
-          'text-border-width': 2, 'text-border-color': 'data(tc)', 'text-border-opacity': 1,
+          'text-background-color': '#0d1118', 'text-background-opacity': 0.92, 'text-background-padding': 10, 'text-background-shape': 'rectangle',
+          'text-border-width': 2, 'text-border-color': '#ffcc00', 'text-border-opacity': 1,
           'text-wrap': 'wrap', 'text-max-width': 2000, 'padding': 44 } },
         { selector: 'node[?isTag]', style: {
           'width': 1, 'height': 1, 'background-opacity': 0, 'background-image': 'none', 'border-width': 0, 'outline-width': 0, 'underlay-opacity': 0,
           'events': 'no', 'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center', 'text-margin-y': 0,
-          'font-family': 'Share Tech Mono, monospace', 'font-size': 15, 'font-weight': 400, 'color': '#d8fdff', 'text-transform': 'uppercase',
-          'text-wrap': 'none', 'text-background-color': '#03182e', 'text-background-opacity': 0.7, 'text-background-padding': 5,
-          'text-border-width': 1, 'text-border-color': 'data(tc)', 'text-border-opacity': 0.9 } },
+          'font-family': 'Orbitron, sans-serif', 'font-size': 13, 'font-weight': 700, 'color': '#111', 'text-transform': 'uppercase',
+          'text-wrap': 'none', 'text-background-color': '#ffcc00', 'text-background-opacity': 1, 'text-background-padding': 4, 'text-background-shape': 'rectangle',
+          'text-border-width': 0, 'text-border-color': 'data(tc)', 'text-border-opacity': 0 } },
         { selector: 'edge', style: {
           'width': 2, 'line-color': 'data(color)', 'line-opacity': 0.95, 'target-arrow-color': 'data(color)', 'target-arrow-shape': 'triangle',
           'arrow-scale': 1.2, 'curve-style': 'bezier', 'control-point-step-size': 50,
-          'underlay-color': 'data(color)', 'underlay-opacity': 0.25, 'underlay-padding': 4,
-          'label': 'data(label)', 'font-size': 12, 'color': '#d8fdff', 'font-family': 'Share Tech Mono, monospace', 'text-transform': 'uppercase',
-          'text-rotation': 'autorotate', 'text-background-color': '#03182e', 'text-background-opacity': 0.55, 'text-background-padding': 4, 'text-background-shape': 'round-rectangle',
+          'underlay-color': 'data(color)', 'underlay-opacity': 0, 'underlay-padding': 4,
+          'label': 'data(label)', 'font-size': 11, 'color': '#e8eef6', 'font-family': 'Orbitron, sans-serif', 'text-transform': 'uppercase',
+          'text-rotation': 'autorotate', 'text-background-color': '#0d1118', 'text-background-opacity': 0.9, 'text-background-padding': 3, 'text-background-shape': 'rectangle',
           'text-border-width': 1, 'text-border-color': 'data(color)', 'text-border-opacity': 0.9, 'line-cap': 'round',
           'transition-property': 'opacity', 'transition-duration': '200ms' } },
         { selector: 'edge[?same]', style: { 'line-color': readout, 'line-opacity': 0.5, 'line-style': 'dashed', 'line-dash-pattern': [8, 8], 'width': 1.5,
-          'underlay-opacity': 0, 'target-arrow-shape': 'none', 'color': '#aef8ff', 'text-background-opacity': 0.3, 'text-border-color': readout, 'font-size': 11 } },
+          'underlay-opacity': 0, 'target-arrow-shape': 'none', 'color': '#e8eef6', 'text-background-opacity': 0.3, 'text-border-color': readout, 'font-size': 11 } },
         { selector: '.hiddenTeam', style: { 'display': 'none' } },
         // Family lines: plain lines in the family colour (after the main edge style so it wins).
         { selector: 'edge[?famLink]', style: { 'width': 2.5, 'line-color': 'data(color)', 'target-arrow-shape': 'none', 'source-arrow-shape': 'none', 'curve-style': 'straight', 'underlay-opacity': 0, 'label': '', 'line-opacity': 0.85 } },
         { selector: 'edge[?famLink][?hiddenLink]', style: { 'line-style': 'dashed', 'opacity': 0.4 } },
         { selector: '.faded', style: { 'opacity': 0.08 } },
-        { selector: 'node.sel', style: { 'border-color': '#e9ffff', 'border-width': 3, 'outline-width': 2, 'outline-opacity': 1, 'underlay-opacity': 0.4, 'underlay-padding': 22 } },
+        { selector: 'node.sel', style: { 'border-color': '#ffcc00', 'border-width': 3, 'outline-width': 0, 'underlay-opacity': 0 } },  /* (2026-12-28) one yellow border when picked */
         { selector: 'edge.sel', style: { 'width': 4, 'underlay-opacity': 0.6 } },
         { selector: 'node.source', style: { 'border-color': '#e9ffff', 'border-width': 5, 'border-style': 'double', 'underlay-opacity': 0.45 } }
       ])
@@ -1449,7 +1482,7 @@
       const moved = e.target.isParent() ? e.target.children() : e.target;
       const moves = [];
       moved.forEach(n => { const i = item(n.id()); if (i) { const p = n.position(); i.x = Math.round(p.x); i.y = Math.round(p.y); moves.push({ id: i.id, x: i.x, y: i.y }); } });
-      if (moves.length) op({ op: 'move', moves });
+      if (moves.length) queueMoves(moves);
     });
     cy.nodes('[?isTag]').ungrabify();
     cy.nodes('[?famPart]').ungrabify();
@@ -1505,7 +1538,7 @@
     applyTeamFilter();
     applyFocus();
     placeTags();
-    $('cbNames').innerHTML = state.items.map(i => `<option value="${esc(i.name)}">`).join('');
+
   }
 
   function applyTeamFilter() {
@@ -1620,7 +1653,7 @@
   function goMine() {
     if (!cy) return;
     const area = cy.getElementById(myScenario());
-    if (area.length && area.children().length) cy.animate({ fit: { eles: area, padding: 70 } }, { duration: 350 });
+    if (area.length && area.children().length) cy.animate({ fit: { eles: area.children(), padding: 12 } }, { duration: 350 });  /* (2026-12-28) same size as Fit board */
     else cy.animate({ fit: { padding: 40 } }, { duration: 300 });
   }
 
@@ -1659,6 +1692,19 @@
   function wireBoard() {
     $('legend').innerHTML = Object.entries(TYPES).map(([k, v]) => `<span><i style="background:${v.color}"></i>${k}</span>`).join('');
     const bSearch = $('bSearch');
+    // (2026-12-28) OBS doesn't show the browser's own suggestion list, so the board draws its own after 3 letters
+    const bSug = $('bSug');
+    bSearch.oninput = () => {
+      const q = bSearch.value.trim().toLowerCase();
+      if (q.length < 3) { bSug.hidden = true; bSug.innerHTML = ''; return; }
+      const names = [...new Set(state.items.map(i => i.name))];
+      const hits = names.filter(n => n.toLowerCase().startsWith(q)).concat(names.filter(n => !n.toLowerCase().startsWith(q) && n.toLowerCase().includes(q))).slice(0, 8);
+      bSug.innerHTML = hits.map(n => `<button type="button" data-bsug="${esc(n)}">${esc(n)}</button>`).join('');
+      bSug.hidden = !hits.length;
+    };
+    bSug.onclick = e => { const b = e.target.closest('[data-bsug]'); if (!b) return; bSearch.value = b.dataset.bsug; bSug.hidden = true;
+      const hit = state.items.find(i => i.name === b.dataset.bsug); if (hit) flyTo(hit.id); };
+    bSearch.addEventListener('blur', () => setTimeout(() => { bSug.hidden = true; }, 200));
     bSearch.onchange = bSearch.onkeydown = e => {
       if (e.type === 'keydown' && e.key !== 'Enter') return;
       const q = bSearch.value.trim().toLowerCase();
@@ -1666,7 +1712,128 @@
       const hit = state.items.find(i => i.name.toLowerCase() === q) || state.items.find(i => i.name.toLowerCase().includes(q));
       if (hit) flyTo(hit.id); else announce('No card called “' + bSearch.value.trim() + '” on the board.');
     };
-    $('fitBtn').onclick = () => cy.animate({ fit: { padding: 40 } }, { duration: 300 });
+    // (2026-12-28) Fit board is a drop-down: pick a team and it zooms as big as it can on that team's scenario
+    $('editBtn').onclick = () => { let sc = null; try { sc = myScenario(); } catch (e) {} const who = sc ? locks[sc] : null; op({ op: who && who === me.name ? 'editRelease' : 'editClaim' }); };
+    $('fitBtn').onclick = e => {
+      e.stopPropagation();
+      let m = document.getElementById('fitMenu');
+      if (m) { m.remove(); return; }
+      m = document.createElement('div'); m.id = 'fitMenu'; m.className = 'fit-menu';
+      const teams = (state.teams || []).filter(t => t.caseId && cy && cy.getElementById(t.caseId).length);
+      m.innerHTML = teams.map(t => `<button type="button" data-fitcase="${esc(t.caseId)}"><i style="background:${esc(t.color || '#888')}"></i>${esc(t.name)}</button>`).join('') +
+        '<button type="button" data-fitcase="">Whole board</button>';
+      const r = $('fitBtn').getBoundingClientRect(), rr = root.getBoundingClientRect();
+      m.style.left = Math.round(r.left - rr.left) + 'px'; m.style.top = Math.round(r.bottom - rr.top + 4) + 'px';
+      root.appendChild(m);
+      m.onclick = ev => { const b = ev.target.closest('[data-fitcase]'); if (!b) return; m.remove();
+        const a = b.dataset.fitcase ? cy.getElementById(b.dataset.fitcase) : null;
+        if (a && a.length) cy.animate({ fit: { eles: a.children().length ? a.children() : a, padding: 12 } }, { duration: 350 });  /* fit the cards themselves, edge to edge */ else cy.animate({ fit: { padding: 40 } }, { duration: 300 }); };
+      setTimeout(() => document.addEventListener('click', function off(ev2) { if (!m.contains(ev2.target)) m.remove(); document.removeEventListener('click', off); }), 0);
+    };
+    // (2026-12-28) Key: the arrow toggles and frame colours fold away to free up the board
+    $('keyBtn').onclick = () => { const o = $('keyBtn').parentNode, open = o.classList.toggle('open'); $('keyBtn').innerHTML = 'Key ' + (open ? '&#9652;' : '&#9662;'); };
+    // (2026-12-28) Tidy board: lays each scenario's cards out (linked cards close, no overlaps) in a
+    // rectangle the same shape as the board window, saves it like a drag, then fits. Undo puts them back.
+    let tidyUndo = null;
+    const saveMoves = moves => { moves.forEach(m => { const i = item(m.id); if (i) { i.x = m.x; i.y = m.y; } }); if (moves.length) queueMoves(moves); };
+    $('tidyBtn').onclick = () => {
+      if (!cy) return;
+      // (2026-12-28) only your own scenario's box (e.g. The Multiverse Predicament), not the whole board
+      // every scenario box gets tidied on its own; cards outside a scenario box are left alone
+      let area = cy.collection();
+      (state.cases || []).forEach(c => { const a = cy.getElementById(c.id); if (a.length && a.children().length) area = area.union(a); });
+      if (!area.length) { try { announce('No scenario boxes on the board to tidy.'); } catch (e2) {} return; }
+      const cards = area.children().filter(n => !n.isParent() && !n.data('isTag') && !n.data('famPart') && item(n.id()));
+      if (!cards.length) return;
+      tidyUndo = cards.map(n => ({ id: n.id(), x: Math.round(n.position('x')), y: Math.round(n.position('y')) }));
+      const groups = new Map();
+      cards.forEach(n => { const k = n.parent().length ? n.parent().id() : '_'; if (!groups.has(k)) groups.set(k, cy.collection()); groups.set(k, groups.get(k).union(n)); });
+      const aspect = Math.max(.6, Math.min(3, cy.width() / Math.max(1, cy.height())));
+      // (2026-12-28) fcose (the better springy layout add-on): linked cards pull together, arrows stay short,
+      // no overlaps. Each scenario box is laid out on its own and stays where its top-left corner was.
+      if (typeof window.cytoscapeFcose !== 'undefined') {
+        try {
+          let pending = groups.size;
+          const finish = () => {
+            saveMoves(cards.map(c => ({ id: c.id(), x: Math.round(c.position('x')), y: Math.round(c.position('y')) })));
+            $('untidyBtn').hidden = false;
+            placeTags(); cy.animate({ fit: { eles: area, padding: 70 } }, { duration: 350 });
+          };
+          groups.forEach(g => {
+            const bb0 = g.boundingBox(); let mw = 60; g.forEach(v => { mw = Math.max(mw, v.width()); });
+            const lay = g.union(g.edgesWith(g)).layout({ name: 'fcose', quality: 'proof', randomize: false, animate: false, fit: false,
+              nodeDimensionsIncludeLabels: true, packComponents: true, tile: true, numIter: 2500, gravity: 0.35, gravityRange: 3,
+              nodeRepulsion: () => 4500, idealEdgeLength: () => Math.round(mw * 0.35 + 20), edgeElasticity: () => 0.45, nodeSeparation: 40 });
+            lay.one('layoutstop', () => {
+              // stretch the shape to the board window's shape so it uses as much of the rectangle as it can
+              { const b = g.boundingBox(), cx = (b.x1 + b.x2) / 2, cyy = (b.y1 + b.y2) / 2, ar = b.w / Math.max(1, b.h);
+                const sx = ar < aspect ? aspect / ar : 1, sy = ar > aspect ? ar / aspect : 1;
+                g.forEach(v => { const p = v.position(); v.position({ x: cx + (p.x - cx) * sx, y: cyy + (p.y - cyy) * sy }); }); }
+              // then shrink (or grow) the whole shape to the tightest size where no two cards (with their names) overlap
+              { const arr = g.toArray(), GX = 18, GY = 34; let sc = 0;
+                for (let a = 0; a < arr.length; a++) for (let b = a + 1; b < arr.length; b++) {
+                  const A = arr[a], Bn = arr[b], pa = A.position(), pb = Bn.position();
+                  const ddx = Math.abs(pa.x - pb.x), ddy = Math.abs(pa.y - pb.y);
+                  const needX = (A.outerWidth() + Bn.outerWidth()) / 2 + GX, needY = (A.outerHeight() + Bn.outerHeight()) / 2 + GY;
+                  const need = Math.min(ddx > .5 ? needX / ddx : Infinity, ddy > .5 ? needY / ddy : Infinity);
+                  if (need > sc && need < Infinity) sc = need; }
+                if (sc > 0) { const b = g.boundingBox(), cx = (b.x1 + b.x2) / 2, cyy = (b.y1 + b.y2) / 2;
+                  g.forEach(v => { const p = v.position(); v.position({ x: cx + (p.x - cx) * sc, y: cyy + (p.y - cyy) * sc }); }); } }
+              const bb1 = g.boundingBox(), dx = bb0.x1 - bb1.x1, dy = bb0.y1 - bb1.y1;
+              g.forEach(v => { const p = v.position(); v.position({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }); });
+              if (--pending <= 0) finish();
+            });
+            lay.run();
+          });
+          return;
+        } catch (err) { console.error('fcose tidy failed, using the simple one', err); }
+      }
+      // (2026-12-28) grid version: reliable, no overlaps, fills a rectangle the shape of the window; cards are
+      // ordered by following their links (breadth-first) so connected cards end up next to each other
+      try {
+        groups.forEach(g => {
+          const bb = g.boundingBox(), n = g.length;
+          // as tight as it can be while the arrow labels between cards stay readable
+          let mw = 60, mh = 60; g.forEach(v => { mw = Math.max(mw, v.width()); mh = Math.max(mh, v.height()); });
+          const cw = Math.round(mw + 75), ch = Math.round(mh + 70), cols = Math.max(1, Math.round(Math.sqrt(n * aspect * ch / cw)));
+          // 1) spring layout: linked cards pull together, all cards push apart, in a box the shape of the window
+          const ns = g.toArray(), idx = new Map(ns.map((v, k) => [v.id(), k])), N = ns.length;
+          const rows = Math.ceil(N / cols), W = cols, H = Math.max(1, rows);
+          const P = ns.map(v => ({ x: v.position('x'), y: v.position('y') }));
+          { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; P.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+            P.forEach(p => { p.x = (p.x - x0) / Math.max(1, x1 - x0) * W; p.y = (p.y - y0) / Math.max(1, y1 - y0) * H; }); }
+          const E = []; g.edgesWith(g).forEach(e => { const a = idx.get(e.source().id()), b = idx.get(e.target().id()); if (a != null && b != null && a !== b) E.push([a, b]); });
+          const K = Math.sqrt(W * H / N); let T = Math.max(W, H) / 4;
+          for (let it = 0; it < 400; it++) {
+            const D = P.map(() => ({ x: 0, y: 0 }));
+            for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) { let dx = P[a].x - P[b].x, dy = P[a].y - P[b].y, d = Math.hypot(dx, dy) || .01; const f = K * K / d; dx /= d; dy /= d; D[a].x += dx * f; D[a].y += dy * f; D[b].x -= dx * f; D[b].y -= dy * f; }
+            E.forEach(([a, b]) => { let dx = P[a].x - P[b].x, dy = P[a].y - P[b].y, d = Math.hypot(dx, dy) || .01; const f = d * d / K; dx /= d; dy /= d; D[a].x -= dx * f; D[a].y -= dy * f; D[b].x += dx * f; D[b].y += dy * f; });
+            P.forEach((p, k) => { D[k].x += (W / 2 - p.x) * .05; D[k].y += (H / 2 - p.y) * .05; const d = Math.hypot(D[k].x, D[k].y) || .01, m = Math.min(d, T); p.x = Math.min(W, Math.max(0, p.x + D[k].x / d * m)); p.y = Math.min(H, Math.max(0, p.y + D[k].y / d * m)); });
+            T *= 0.985;
+          }
+          // 2) no grid (rows made the arrows run along each other and through cards): keep the spring shape,
+          //    scale it so each card has about one card-space of room, then nudge apart anything still too close
+          const Q = P.map(p => ({ x: p.x * cw, y: p.y * ch }));
+          for (let pass = 0; pass < 60; pass++) { let moved = false;
+            for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+              const dx = Q[b].x - Q[a].x, dy = Q[b].y - Q[a].y, ox = cw * .9 - Math.abs(dx), oy = ch * .9 - Math.abs(dy);
+              if (ox > 0 && oy > 0) { moved = true; if (ox < oy) { const m = ox / 2 * (dx < 0 ? -1 : 1); Q[a].x -= m; Q[b].x += m; } else { const m = oy / 2 * (dy < 0 ? -1 : 1); Q[a].y -= m; Q[b].y += m; } }
+            }
+            if (!moved) break; }
+          let qx = Infinity, qy = Infinity; Q.forEach(q => { qx = Math.min(qx, q.x); qy = Math.min(qy, q.y); });
+          ns.forEach((v, k) => v.position({ x: Math.round(bb.x1 + mw / 2 + 20 + Q[k].x - qx), y: Math.round(bb.y1 + mh / 2 + 40 + Q[k].y - qy) }));
+        });
+        saveMoves(cards.map(c => ({ id: c.id(), x: Math.round(c.position('x')), y: Math.round(c.position('y')) })));
+        $('untidyBtn').hidden = false;
+        placeTags(); cy.animate({ fit: { eles: area, padding: 70 } }, { duration: 350 });
+      } catch (err) { console.error('Tidy board failed', err); try { announce('Tidy board hit a snag: ' + err.message); } catch (e2) {} }
+    };
+    $('untidyBtn').onclick = () => {
+      if (!cy || !tidyUndo) return;
+      tidyUndo.forEach(m => { const n = cy.getElementById(m.id); if (n.length) n.position({ x: m.x, y: m.y }); });
+      saveMoves(tidyUndo); tidyUndo = null; $('untidyBtn').hidden = true;
+      placeTags(); cy.animate({ fit: { padding: 40 } }, { duration: 300 });
+    };
     $('mineBtn').onclick = goMine;
     $('bGm').onclick = () => select(selected && selected.kind === 'gm' ? null : { kind: 'gm' });
     $('arrowBtn').onclick = () => arrowMode ? endArrow() : startArrow();
