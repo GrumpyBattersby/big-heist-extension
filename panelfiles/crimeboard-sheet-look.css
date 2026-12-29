@@ -49,3 +49,6 @@
 #cb .gate-card{background:#0d1118!important;border:2px solid #ffcc00!important;border-radius:0!important;box-shadow:none!important;color:#e8eef6!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #cb .gate-card p{color:#e8eef6!important}
 #cb .gate-card p::before{color:#ffcc00!important}
+/* (2026-12-29) the "M.A.C. > TEAM" caption at the bottom of the OBS view in the same look: dark box, yellow edge, square corners */
+#cb .obs-caption{background:#0d1118!important;border:2px solid #ffcc00!important;border-radius:0!important;box-shadow:0 0 0 2px #111!important;color:#e8eef6!important;text-shadow:none!important;font-family:Orbitron,sans-serif!important;font-weight:800!important}
+#cb .obs-caption::before{color:#ffcc00!important}
