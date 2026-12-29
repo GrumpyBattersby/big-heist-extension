@@ -54,3 +54,10 @@
 #cb .obs-caption::before{color:#ffcc00!important}
 /* (2026-12-29) no cyan glow round the board: the glow sat behind the see-through scenario boxes and tinted them teal */
 #cb #cy canvas{filter:none!important}
+/* (2026-12-29) movable OBS view (&move=1): the Fit board button at the top, same as the real board - pick a team and it zooms to that team's scenario */
+#cb.obs.obsmove .b-bar #fitBtn{display:inline-flex!important}
+#cb .fit-menu{position:absolute;z-index:400;display:grid;min-width:200px;background:#0d1118;border:2px solid #ffcc00;box-shadow:0 10px 24px rgba(0,0,0,.6)}
+#cb .fit-menu button{display:flex;align-items:center;gap:8px;padding:8px 12px;background:none;border:0;border-bottom:1px solid #2d3a4f;color:#e8eef6;font:700 14px Orbitron,sans-serif;text-align:left;cursor:pointer}
+#cb .fit-menu button:last-child{border-bottom:0}
+#cb .fit-menu button:hover{background:#1b2433;color:#ffcc00}
+#cb .fit-menu i{width:12px;height:12px;display:inline-block;border:1px solid #111}

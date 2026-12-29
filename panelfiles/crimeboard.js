@@ -2044,6 +2044,7 @@
       el.classList.add('obs');
       if (B.key === 'market') el.classList.add('market');
       if (OBS.clear) el.classList.add('clear');
+      if (OBS.interactive) el.classList.add('obsmove');   /* (2026-12-29) movable OBS view: shows the Fit board team drop-down */
       openBoard();
       return;
     }
