@@ -1417,7 +1417,7 @@
         { selector: 'node[?famPerson]', style: { 'text-wrap': 'wrap', 'line-height': 1.05 } },
         { selector: 'node[?lead]', style: { 'border-style': 'dashed', 'border-color': yellow, 'outline-color': yellow, 'underlay-color': yellow, 'underlay-opacity': 0.12 } },
         { selector: 'node[?isCase]', style: {
-          'background-color': '#000000', 'background-opacity': OBS ? 0.6 : 0.5, 'background-image': 'none',  /* (2026-12-28) neutral near-black, no blue; panel colours: dark fill, yellow edge. (2026-12-29) OBS views: 60% black (per Matt), so the scene behind doesn't tint it teal */
+          'background-color': '#000000', 'background-opacity': OBS ? 0.3 : 0.5, 'background-image': 'none',  /* (2026-12-28) neutral near-black, no blue; panel colours: dark fill, yellow edge. (2026-12-29) OBS views: 70% see-through black (per Matt), so the scene behind doesn't tint it teal */
           'shape': 'rectangle', 'border-width': 2, 'border-style': 'solid', 'border-color': '#ffcc00', 'border-opacity': 1,
           'outline-width': 0, 'outline-color': 'data(tc2)', 'outline-opacity': 0.85, 'outline-offset': 5,
           'underlay-color': '#000', 'underlay-opacity': 0, 'underlay-padding': 12,
