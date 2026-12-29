@@ -44,3 +44,8 @@
 #cb .canvas-wrap::before,#cb .canvas-wrap::after{background:none!important}
 /* OBS: a see-through board (&transparent=1) keeps no background picture */
 #cb.clear #cy{background-image:none!important;background-color:transparent!important}
+/* (2026-12-29) the "connecting / starting up" screen in the same dark-and-yellow look (was the old blue) */
+#cb .gate{background:linear-gradient(180deg,rgba(13,17,24,.55),rgba(13,17,24,.85)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png") center/cover no-repeat,#0d1118!important}
+#cb .gate-card{background:#0d1118!important;border:2px solid #ffcc00!important;border-radius:0!important;box-shadow:none!important;color:#e8eef6!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#cb .gate-card p{color:#e8eef6!important}
+#cb .gate-card p::before{color:#ffcc00!important}
