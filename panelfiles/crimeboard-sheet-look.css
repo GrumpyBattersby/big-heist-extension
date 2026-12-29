@@ -1,0 +1,46 @@
+/* (2026-12-29) The character sheet's Crime Board look, copied from mystuff.css so the OBS view matches it. */
+/* (2026-12-28) Crime Board skinned to match the My Stuff / M.A.C. panels (functionality untouched) */
+#cb,#cb.market{color-scheme:dark;--sky:#ffcc00!important;--surface:#141b26!important;--raised:#1b2433!important;--field:#0d1118!important;--line:#2d3a4f!important;--ink:#000!important;--paper:#e8eef6!important;--fg:#e8eef6!important;--muted:#9fb3c8!important;--caption:#0d1118!important;--caption-ink:#ffcc00!important;--screen:#0a1620!important;--readout:#ffcc00!important;--casing:#0d1118!important;--casing-hi:#141b26!important;--glow:rgba(0,0,0,0)!important;--font-logo:Orbitron,"Arial Black",sans-serif!important;--font-label:Orbitron,"Arial Narrow",sans-serif!important;--font-body:Rajdhani,"Barlow Semi Condensed",Arial,sans-serif!important;--panel-edge:2px solid #2d3a4f!important;--panel-shadow:0 10px 24px rgba(0,0,0,.6)!important;--r-lg:0!important;--r-md:0!important;--r-sm:0!important;--r-pill:0!important}
+#cb{background:#0d1118!important;color:#e8eef6}
+#cb .board{background:#0d1118!important}
+/* title: yellow Orbitron like the M.A.C. heading, no neon shadow */
+#cb .logo,#cb .b-bar .logo,#cb .p-head .logo,#cb .gate-card .logo{color:#ffcc00!important;text-shadow:2px 2px 0 #111!important;font-weight:800!important;letter-spacing:0!important}
+#cb .b-bar .logo{font-size:26px!important}
+#cb .b-bar .sub .readout{color:#ffcc00!important}
+#cb .b-bar .sub .kicker,#cb .b-bar .me,#cb .p-title .me,#cb.market .b-bar .sub .kicker,#cb.market .b-bar .me{color:#9fb3c8!important}
+/* buttons: same as the panel buttons - dark, light text, yellow edge on hover */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{background:#1b2433!important;color:#e8eef6!important;border:2px solid #2d3a4f!important;box-shadow:none!important;border-radius:0!important;font:700 15px Orbitron,sans-serif!important;letter-spacing:.02em!important;text-shadow:none!important;transform:none!important}
+#cb .btn:hover,#cb .b-bar .btn:hover{border-color:#ffcc00!important;background:#232f42!important}
+#cb .btn.primary,#cb .b-bar .btn.on,#cb .btn.on,#cb .p-head .btn.primary,#cb .overlay-left .btn.primary,#cb .drawer .btn.primary,#cb .popover .btn.primary,#cb .p-body .btn.primary{background:#ffcc00!important;color:#111!important;border-color:#ffcc00!important}
+#cb .btn.danger,#cb .drawer .btn.danger,#cb .p-body .btn.danger{background:#3a0f14!important;color:#ff8f86!important;border-color:#e8322a!important}
+#cb .seg button[aria-pressed="true"],#cb .popover .seg button[aria-pressed="true"],#cb .p-body .seg button[aria-pressed="true"]{background:#ffcc00!important;color:#111!important}
+/* section labels (SHOW ARROWS etc.): yellow on dark with a yellow edge, like the panel headings */
+#cb .caption{background:#0d1118!important;color:#ffcc00!important;border:2px solid #ffcc00!important;box-shadow:none!important;border-radius:0!important;font:800 14px Orbitron,sans-serif!important}
+/* side boxes and drawers: panel blue-black with the panel edge */
+#cb .overlay-left,#cb .drawer,#cb .popover{background:rgba(13,17,24,.92)!important;border:2px solid #2d3a4f!important;box-shadow:0 10px 24px rgba(0,0,0,.6)!important;border-radius:0!important;color:#e8eef6}
+#cb .field,#cb .b-bar .search input{background:#0d1118!important;border:2px solid #2d3a4f!important;box-shadow:none!important;color:#e8eef6!important;border-radius:0!important}
+/* the board window: plain dark frame, no blue glow or rounded corners */
+#cb .canvas-wrap,#cb.market .canvas-wrap{border-radius:0!important;border:2px solid #2d3a4f!important;box-shadow:none!important}
+#cb .status{background:#0d1118!important;border:2px solid #ffcc00!important;box-shadow:none!important;color:#e8eef6!important}
+#cb .status::before{color:#ffcc00!important}
+/* footer readouts: readable grey with yellow numbers */
+#cb .b-foot,#cb.market .b-foot{color:#9fb3c8!important;font-size:12px!important}
+#cb .b-foot b{color:#ffcc00!important}
+#cb .drawer h2,#cb .gate-card .logo{text-shadow:none!important}
+
+/* (2026-12-28) Crime Board pass 2: copy the character sheet exactly - yellow-edged buttons with yellow text, slanted yellow labels, yellow frame */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{background:#1b2433!important;color:#ffcc00!important;border:2px solid #ffcc00!important;font:15px BOO,Impact,sans-serif!important;letter-spacing:.5px!important;text-transform:uppercase}
+#cb .btn:hover,#cb .b-bar .btn:hover{background:#232f42!important;color:#fff!important}
+#cb .caption{background:#ffcc00!important;color:#111!important;border:0!important;font:15px BOO,Impact,sans-serif!important;letter-spacing:1px!important;padding:2px 8px!important;transform:skew(-6deg);display:inline-block}
+#cb .overlay-left,#cb .drawer,#cb .popover{border:2px solid #ffcc00!important}
+#cb .canvas-wrap,#cb.market .canvas-wrap{border:2px solid #ffcc00!important}
+#cb .b-bar .logo{font-family:BOO,Impact,sans-serif!important;font-weight:400!important}
+
+/* (2026-12-28) Crime Board pass 3: Orbitron everywhere (not BOO), Sector House 21 behind the board, and it slides out sideways and rocks back like the side panels */
+#cb .btn,#cb .b-bar .btn,#cb .p-head .btn,#cb .overlay-left .btn,#cb .drawer .btn,#cb .popover .btn,#cb .p-body .btn{font:700 13px Orbitron,sans-serif!important;letter-spacing:0!important}
+#cb .caption{font:800 13px Orbitron,sans-serif!important;letter-spacing:0!important}
+#cb .logo,#cb .b-bar .logo{font-family:Orbitron,sans-serif!important;font-weight:800!important}
+#cb #cy{background-image:linear-gradient(180deg,rgba(13,17,24,.55),rgba(13,17,24,.8)),url("https://grumpybattersby.github.io/big-heist-extension/places/Sector%20House%2021.png")!important;background-size:cover!important;background-position:50% 50%!important}
+#cb .canvas-wrap::before,#cb .canvas-wrap::after{background:none!important}
+/* OBS: a see-through board (&transparent=1) keeps no background picture */
+#cb.clear #cy{background-image:none!important;background-color:transparent!important}
