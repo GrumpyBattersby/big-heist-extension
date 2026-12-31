@@ -1930,8 +1930,9 @@
       }
     } else {
       selected = null; applyFocus();
-      const eles = target && target.length && target.children().length ? target : cy.elements();
-      cy.animate({ fit: { eles, padding: 70 } }, { duration: 900, easing: 'ease-in-out-cubic' });
+      const mine = target && target.length && target.children().length;   // (2027-01-01) fills the window with that team's cards, same as Fit board
+      const eles = mine ? target.children() : cy.elements();
+      cy.animate({ fit: { eles, padding: mine ? 12 : 40 } }, { duration: 900, easing: 'ease-in-out-cubic' });
     }
     const cap = $('obsCaption');
     cap.textContent = f.kind === 'all' ? 'Live case files · whole board' : f.label;
