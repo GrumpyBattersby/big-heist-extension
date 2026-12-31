@@ -61,3 +61,5 @@
 #cb .fit-menu button:last-child{border-bottom:0}
 #cb .fit-menu button:hover{background:#1b2433;color:#ffcc00}
 #cb .fit-menu i{width:12px;height:12px;display:inline-block;border:1px solid #111}
+/* (2026-12-31, per Matt) the shine that drops down the screen: yellow to match the look (was the old teal) */
+#cb .holo-sweep,#cb.market .holo-sweep{background:linear-gradient(180deg,transparent,rgba(255,204,0,.1) 40%,rgba(255,236,150,.28) 50%,rgba(255,204,0,.1) 60%,transparent)!important}
