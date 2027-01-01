@@ -709,11 +709,13 @@
 
     // weekday uses the JS Date convention: 0=Sunday ... 6=Saturday.
     const SHOW_SCHEDULE = [
-        { weekday: 0, hour: 0, minute: 0, team: "Red Perp Team" },
+        { weekday: 0, hour: 1, minute: 0, team: "Red Perp Team" },
         { weekday: 1, hour: 19, minute: 30, team: "Gold Judge Team" },
         { weekday: 5, hour: 22, minute: 0, team: "Green Judge Team" }
     ];
     const SHOW_TIMEZONE = "Pacific/Auckland";
+    // (2027-01-01) No shows before this NZ date (Christmas break). Month counts from 0.
+    const SHOW_RESTART = Date.UTC(2027, 0, 4);
 
     // Converts a wall-clock time expressed IN a named IANA timezone into the UTC instant (a real
     // JS Date) it corresponds to. Vanilla JS has no direct "construct a Date from a timezone-local
@@ -763,7 +765,7 @@
     // the week.
     function getUpcomingShows(now) {
         const nzNow = getZonedParts(now, SHOW_TIMEZONE);
-        const nzNowDate = new Date(Date.UTC(nzNow.year, nzNow.month, nzNow.day));
+        const nzNowDate = new Date(Math.max(Date.UTC(nzNow.year, nzNow.month, nzNow.day), SHOW_RESTART));
         const results = [];
         SHOW_SCHEDULE.forEach(function (show) {
             let found = null;

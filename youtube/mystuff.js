@@ -95,7 +95,7 @@
     /* (2026-12-27) switch to / from hiding straight away when the button is pressed, instead of waiting for Streamer.bot (up to 15 s) */
     function lowNow() { if (LOWWANT && Date.now() - LOWWANT.t < 15000 && !!D.isLayingLow !== LOWWANT.v) return LOWWANT.v; LOWWANT = null; return !!D.isLayingLow; }
     function reconnecting() { if (!D || D.found !== false || D.removed) return false; let had = false; try { had = !!localStorage.getItem("msHadPerp_" + userId); } catch (e) {} return had && (!LOSTSINCE || Date.now() - LOSTSINCE < 90000); }
-    let welcomed = false, dismissedOverride = "", bagmanSent = false;
+    let welcomed = false, dismissedOverride = "", bagmanSent = false, bagOpened = false;
     const TIP = { active: false, walkId: "", endsAt: 0, total: 1, msg: "", called: "" };
     function pollTip() {
         fetch(BACKEND_URL + "/api/tip-line", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
@@ -307,6 +307,8 @@
                 // a live alert (someone's in your pocket, a crime for a Judge, a trade offer...) opens it too
                 const ov = D.panelOverride && D.panelOverride.mode;
                 if (ov && URGENT[ov] && dismissedOverride !== ovKey()) { VIEW = "override"; open(true); }
+                /* (2026-12-29) the bagman's sheet drops open by itself so the choice is right in front of them */
+                if (D.pendingBagmanChoice && !bagmanSent && !bagOpened) { bagOpened = true; open(true); } else if (!D.pendingBagmanChoice) { bagOpened = false; bagmanSent = false; }
                 if (!MSDOWN) draw();  // built even while tucked away, so it slides down already made
             })
             .catch(function () { lastErr = "offline"; });
@@ -427,7 +429,7 @@
         return o;
     }
     function heistCard(bh) {
-        if (!bh) return '<div class="msSec"><h4>BIG HEIST</h4><div class="msTask">No heist on right now.</div></div>';
+        if (!bh) return '<div class="msSec"><h4>BIG HEIST</h4><div class="msTask">' + (D && D.heistRunning ? 'The job\'s going down right now. Watch the stream.' : 'No heist on right now.') + '</div></div>';  /* (2026-12-29) during the finale bigHeist is gone but heistRunning is on */
         const f = bh.isInCrew && CREWLOGO[bh.crewName], bg = f ? CREWS + encodeURIComponent(f) : (HEIST_IMAGES[bh.heistKey] ? HEISTS + HEIST_IMAGES[bh.heistKey] : "");
         const need = (bh.tasks || []).filter(function (t) { return t.requiredItem; }).map(function (t) { const ok = !!t.requiredItemFilled; return '<span class="' + (ok ? 'ok' : '') + '">' + (ok ? '&#10003; ' : '') + esc(nm(t.requiredItem)) + '</span>'; }).join("");
         return '<div class="msHeistCard" style="background-image:url(\'' + bg + '\')"><h4>BIG HEIST</h4><div class="msHN">' + esc(bh.heistName || "Big Heist") + '</div>' +
@@ -512,7 +514,7 @@
         // still choosing a mugshot? keep showing the pick, whatever else happened (2026-12-27)
         if (D.pendingMugshotPick && VIEW !== "override" && !(PICKED && Date.now() - PICKED < 90000)) { const w = welcomeView(); if (w) return w; }
         if (D.found === false) return welcomeView();
-        if (D.pendingBagmanChoice && !bagmanSent) return '<div class="msSec"><h4>YOU\'RE THE BAGMAN</h4><div class="msBig" style="animation:none;padding:12px 4px;font-size:17px">You\'re holding the whole haul.<br>Split it with the crew... or run?</div><div class="msActs" style="grid-template-columns:1fr 1fr"><button data-honour="1">SPLIT IT FAIRLY</button><button data-cross="1">DOUBLE-CROSS</button></div></div>';
+        if (D.pendingBagmanChoice && !bagmanSent) return '<div class="msSec"><h4>YOU\'RE THE BAGMAN</h4><div class="msBig" style="animation:none;padding:12px 4px;font-size:17px">You\'re holding the whole haul.<br>Meet the crew at the rendezvous...<br>or double cross them?</div><div class="msActs" style="grid-template-columns:1fr 1fr"><button data-honour="1">MEET AT THE RENDEZVOUS</button><button data-cross="1">DOUBLE CROSS</button></div></div>';
         switch (VIEW) {
             case "rob": { const g = ownsGun() && useGun ? 15 : 0;
                 return '<div class="msSec"><h4>ROBBERY</h4><div class="msHint">' + (BLOCK && BLOCK.block ? 'Block: <b style="color:#ffcc00">' + esc(BLOCK.block) + '</b>. ' : '') + 'Pick a place to hit. Harder jobs pay more.</div>' + (ownsGun() ? '<label class="msGun"><input type="checkbox" data-gun ' + (useGun ? 'checked' : '') + '> Bring the gun (easier, but more heat)</label>' : '') +
@@ -591,7 +593,7 @@
     }
 
     function heistView() {
-        const bh = D.bigHeist; if (!bh) return '<div class="msSec"><h4>BIG HEIST</h4><div class="msHint">No heist on right now.</div>' + back() + '</div>';
+        const bh = D.bigHeist; if (!bh) return '<div class="msSec"><h4>BIG HEIST</h4><div class="msHint">' + (D.heistRunning ? 'The job\'s going down right now. Watch the stream.' : 'No heist on right now.') + '</div>' + back() + '</div>';
         const crewF = bh.isInCrew && CREWLOGO[bh.crewName], topBg = crewF ? CREWS + encodeURIComponent(crewF) : (HEIST_IMAGES[bh.heistKey] ? HEISTS + HEIST_IMAGES[bh.heistKey] : "");
         let o = '<div class="msHeistCard msHeistTop" style="background-image:url(\'' + topBg + '\')"><h4>' + esc(String(bh.heistName || "Big Heist").toUpperCase()) + '</h4>' +
             '<div class="msHN">' + (bh.isInCrew ? esc(bh.crewName || "Your crew") : 'Join the crew') + '</div><div class="msTask">' + (bh.isInCrew ? 'You\'re in. Pick a task.' : 'Get a slice of ' + Number(bh.reward || 0).toLocaleString() + ' creds.') + '</div>' +
@@ -790,8 +792,8 @@
         if ((b = c("[data-vote]"))) { send("voteHeist", { heistKey: b.dataset.vote }); say("Vote cast."); return; }
         if ((b = c("[data-snitch]"))) { send("wallySquadSnitchLine", { targetUserId: b.dataset.snitch }); say("You've made your accusation."); return; }
         if ((b = c("[data-bw]"))) { send("blockWarVote", { choice: b.dataset.bw }); say(b.dataset.bw === "attack" ? "Charge!" : "Hold the line!"); return; }
-        if (c("[data-honour]")) { bagmanSent = true; send("bagmanHonour", {}); draw(); return; }
-        if (c("[data-cross]")) { bagmanSent = true; send("bagmanDoublecross", {}); draw(); return; }
+        if (c("[data-honour]")) { bagmanSent = true; send("bagmanHonour", {}); draw(); setTimeout(function () { open(false); }, 900); return;   /* (2026-12-29) choice made: tuck the sheet away so they can watch the board */ }
+        if (c("[data-cross]")) { bagmanSent = true; send("bagmanDoublecross", {}); draw(); setTimeout(function () { open(false); }, 900); return;   /* (2026-12-29) choice made: tuck the sheet away so they can watch the board */ }
         if ((b = c("[data-gender]"))) { send("becomePerp", b.dataset.gender ? { gender: b.dataset.gender } : {}); busy("WELCOME", "Getting you sorted..."); WAITPICK = Date.now(); VIEW = "welcome"; return; }
         if ((b = c("[data-mug]"))) { send("pickMugshot", { choice: String(b.dataset.mug) }); PICKED = Date.now(); PICKEDPOOL = (D.candidatePool && D.candidatePool[Number(b.dataset.mug) - 1]) || ""; try { localStorage.setItem("msPickedPool", JSON.stringify({ u: userId, p: PICKEDPOOL, t: Date.now() })); } catch (e) {} WELCOMEUNTIL = Date.now() + 7000; setTimeout(draw, 7100); VIEW = "sheet"; draw(); return; }
         if (c("[data-oi]")) { send("oiResponse", {}); dismissedOverride = ovKey(); VIEW = "sheet"; draw(); return; }
