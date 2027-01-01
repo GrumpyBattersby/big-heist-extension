@@ -1421,10 +1421,10 @@
           'shape': 'rectangle', 'border-width': 2, 'border-style': 'solid', 'border-color': '#ffcc00', 'border-opacity': 1,
           'outline-width': 0, 'outline-color': 'data(tc2)', 'outline-opacity': 0.85, 'outline-offset': 5,
           'underlay-color': '#000', 'underlay-opacity': 0, 'underlay-padding': 12,
-          'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -6,  /* (2027-01-01) the name is a tab sitting on the box's top edge, per Matt */
+          'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -2.2,  /* (2027-01-01) the name is a tab sitting on the box's top edge, per Matt */
           'color': '#ffcc00', 'font-family': 'Orbitron, sans-serif', 'font-size': 22, 'font-weight': 800, 'text-transform': 'none',
           'line-height': 1, 'text-justification': 'center',
-          'text-background-color': '#0d1118', 'text-background-opacity': 0.92, 'text-background-padding': 6, 'text-background-shape': 'rectangle',
+          'text-background-color': '#0d1118', 'text-background-opacity': 0.92, 'text-background-padding': 2.2, 'text-background-shape': 'rectangle',
           'text-border-width': 2, 'text-border-color': '#ffcc00', 'text-border-opacity': 1,
           'text-wrap': 'wrap', 'text-max-width': 2000, 'padding': 44 } },
         { selector: 'node[?isTag]', style: {
@@ -1485,6 +1485,7 @@
       if (moves.length) queueMoves(moves);
     });
     cy.nodes('[?isTag]').ungrabify();
+    if (OBS) cy.elements().panify();   // (2027-01-01) on stream, dragging anywhere moves the view, also on a scenario box, card or arrow
     cy.nodes('[?famPart]').ungrabify();
     cy.on('position', 'node', e => { if (!e.target.data('isTag')) placeTagsSoon(); });
     placeTags();
@@ -1532,6 +1533,7 @@
     if (dragging) return; // never yank a card out from under someone's mouse
     cy.json({ elements: elements() });
     cy.nodes('[?isTag]').ungrabify();
+    if (OBS) cy.elements().panify();   // (2027-01-01) on stream, dragging anywhere moves the view, also on a scenario box, card or arrow
     cy.nodes('[?famPart]').ungrabify();
     cy.elements().removeClass('faded sel source');
     if (arrowMode && arrowFrom) cy.getElementById(arrowFrom).addClass('source');
