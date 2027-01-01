@@ -1421,10 +1421,10 @@
           'shape': 'rectangle', 'border-width': 2, 'border-style': 'solid', 'border-color': '#ffcc00', 'border-opacity': 1,
           'outline-width': 0, 'outline-color': 'data(tc2)', 'outline-opacity': 0.85, 'outline-offset': 5,
           'underlay-color': '#000', 'underlay-opacity': 0, 'underlay-padding': 12,
-          'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -18,
+          'label': 'data(label)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -6,  /* (2027-01-01) the name is a tab sitting on the box's top edge, per Matt */
           'color': '#ffcc00', 'font-family': 'Orbitron, sans-serif', 'font-size': 22, 'font-weight': 800, 'text-transform': 'none',
-          'line-height': 1.35, 'text-justification': 'center',
-          'text-background-color': '#0d1118', 'text-background-opacity': 0.92, 'text-background-padding': 10, 'text-background-shape': 'rectangle',
+          'line-height': 1, 'text-justification': 'center',
+          'text-background-color': '#0d1118', 'text-background-opacity': 0.92, 'text-background-padding': 6, 'text-background-shape': 'rectangle',
           'text-border-width': 2, 'text-border-color': '#ffcc00', 'text-border-opacity': 1,
           'text-wrap': 'wrap', 'text-max-width': 2000, 'padding': 44 } },
         { selector: 'node[?isTag]', style: {
@@ -1498,7 +1498,7 @@
       const c = cy.getElementById(t.data('of'));
       if (!c.length) return;
       const bb = c.boundingBox({ includeLabels: false, includeOverlays: false, includeUnderlays: false, includeOutlines: false });
-      t.position({ x: (bb.x1 + bb.x2) / 2, y: bb.y1 + 20 });
+      t.position({ x: (bb.x1 + bb.x2) / 2, y: bb.y1 + 15 });   // (2027-01-01) closer to the tab
       t.toggleClass('faded', c.hasClass('faded'));
     }));
   }
