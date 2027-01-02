@@ -1485,7 +1485,8 @@ app.post('/api/queue-action', queueIpLimit, (req, res) => {
     }
     // crimeBoard* actions can only be queued by the server itself (the GM's "Show on stream"),
     // never by a viewer posting here directly.
-    if (/^crimeBoard/i.test(type)) {
+    // (2027-01-02) except crimeBoardSend: a player's "Send to stream". It only lights the GM's CENTRE button; Streamer.bot checks who's asking.
+    if (/^crimeBoard/i.test(type) && type !== 'crimeBoardSend') {
         return res.status(403).json({ error: 'not_allowed' });
     }
     // Caps added 2026-10-30: one viewer can't flood Streamer.bot's queue, and the queue itself
