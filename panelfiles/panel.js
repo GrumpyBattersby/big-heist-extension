@@ -763,7 +763,30 @@
     // SHOW_SCHEDULE, sorted soonest-first. Walks the next 8 NZ-local calendar days looking for a
     // matching weekday, which comfortably covers every entry regardless of where "now" falls in
     // the week.
+    // (2027-01-02) The times come from the Discord events (/api/shows on the backend), so a game moved in Discord moves here
+    // too. SHOW_SCHEDULE above is only used if that can't be reached. A team with no event simply isn't listed.
+    let discordShows = null, discordShowsAt = 0;
+    const SHOW_TEAM_NAMES = { red: "Red Perp Team", gold: "Gold Judge Team", green: "Green Judge Team" };
+    function loadDiscordShows(done) {
+        if (Date.now() - discordShowsAt < 10 * 60 * 1000) return;
+        discordShowsAt = Date.now();
+        fetch(BACKEND_URL + "/api/shows").then(function (r) { return r.json(); }).then(function (j) {
+            if (!j || !j.ok || !j.shows) return;
+            const changed = JSON.stringify(j.shows) !== JSON.stringify(discordShows);
+            discordShows = j.shows;
+            if (changed) done();
+        }).catch(function () { /* keep the times we have */ });
+    }
+
     function getUpcomingShows(now) {
+        if (discordShows) {
+            const fromDiscord = [];
+            Object.keys(SHOW_TEAM_NAMES).forEach(function (team) {
+                const t = (discordShows[team] || []).map(function (x) { return new Date(x); }).find(function (d) { return d.getTime() >= now.getTime(); });
+                if (t) fromDiscord.push({ team: SHOW_TEAM_NAMES[team], utcDate: t });
+            });
+            return fromDiscord.sort(function (a, b) { return a.utcDate.getTime() - b.utcDate.getTime(); });
+        }
         const nzNow = getZonedParts(now, SHOW_TIMEZONE);
         const nzNowDate = new Date(Math.max(Date.UTC(nzNow.year, nzNow.month, nzNow.day), SHOW_RESTART));
         const results = [];
@@ -845,6 +868,7 @@
         clearStreamAdvertInterval();
         maybeStopKeepalive();
 
+        loadDiscordShows(function () { if (document.querySelector(".stream-advert")) renderStreamAdvert(); });
         const upcoming = getUpcomingShows(new Date());
         const next = upcoming[0];
 

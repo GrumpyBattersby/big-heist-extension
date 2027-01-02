@@ -117,6 +117,79 @@ function computeEffectiveLive() {
     return !!streamStatus.rawLive && (Date.now() - rawLiveAt) < LIVE_TTL_MS;
 }
 
+// ============================
+// SHOW TIMES FROM DISCORD (2027-01-02, per Matt): the website and the panel's countdown read the next games from the
+// Discord events, so a game moved in Discord moves everywhere. An event counts if its name has Gold, Green or Red in it.
+// Needs DISCORD_BOT_TOKEN set on Render (the bot only has to be a member of the server). It looks in every server the
+// bot is in, or only DISCORD_GUILD_ID if that's set. Nothing runs on a timer: Discord is asked when somebody opens the
+// page and the last answer is over 5 minutes old. With no token, no answer or no matching events it says ok:false and
+// the page uses the times written into it.
+// ============================
+const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || '';
+const DISCORD_GUILD_ID = process.env.DISCORD_GUILD_ID || '';
+const SHOWS_FROM = Date.UTC(2027, 0, 3, 11);      // Christmas break: nothing before Monday 4 January, New Zealand time
+const SHOWS_MAX_AGE = 5 * 60 * 1000, SHOW_LENGTH = 60 * 60 * 1000, DAY_MS = 24 * 60 * 60 * 1000;
+let showsAnswer = { ok: false }, showsAt = 0, showsAsking = null;
+
+async function askDiscord(path) {
+    const r = await fetch('https://discord.com/api/v10' + path, { headers: { Authorization: 'Bot ' + DISCORD_BOT_TOKEN }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('Discord said ' + r.status + ' to ' + path.replace(/\d{6,}/g, 'N'));
+    return r.json();
+}
+
+// The next few start times of one event, with skipped and moved dates taken into account.
+function eventTimes(e, now) {
+    if (e.status === 3 || e.status === 4) return [];                       // finished or cancelled
+    const first = Date.parse(e.scheduled_start_time), rule = e.recurrence_rule;
+    if (!Number.isFinite(first)) return [];
+    const step = rule && (rule.frequency === 2 ? 7 * DAY_MS : rule.frequency === 3 ? DAY_MS : 0) * (rule.interval || 1);
+    const last = rule && rule.end ? Date.parse(rule.end) : Infinity, changed = new Map();
+    (e.guild_scheduled_event_exceptions || []).forEach(x => {
+        try { changed.set(Math.floor(Number((BigInt(x.event_exception_id) >> 22n) + 1420070400000n) / 60000), x); } catch (err) { /* not one we can read */ }
+    });
+    const out = [], start = Math.max(now - SHOW_LENGTH, SHOWS_FROM);
+    let t = first;
+    if (step && t < start) t += Math.ceil((start - t) / step) * step;
+    for (let i = 0; i < 8 && out.length < 4; i++, t += step) {
+        const x = changed.get(Math.floor(t / 60000));
+        const at = x && x.scheduled_start_time ? Date.parse(x.scheduled_start_time) : t;
+        if (t <= last && !(x && x.is_canceled) && at >= start) out.push(at);
+        if (!step) break;
+    }
+    return out;
+}
+
+async function readShows() {
+    const now = Date.now(), guilds = DISCORD_GUILD_ID ? [DISCORD_GUILD_ID] : (await askDiscord('/users/@me/guilds')).slice(0, 10).map(g => g.id);
+    const shows = { red: [], gold: [], green: [] };
+    let found = 0;
+    for (const g of guilds) {
+        for (const e of await askDiscord('/guilds/' + g + '/scheduled-events')) {
+            const team = (/\b(red|gold|green)\b/i.exec(e.name || '') || [])[1];
+            if (!team) continue;
+            found++;
+            shows[team.toLowerCase()].push(...eventTimes(e, now));
+        }
+    }
+    Object.keys(shows).forEach(k => { shows[k] = [...new Set(shows[k])].sort((a, b) => a - b).slice(0, 4).map(t => new Date(t).toISOString()); });
+    console.log('Show times: ' + found + ' team event(s) in ' + guilds.length + ' Discord server(s).');
+    return found ? { ok: true, shows } : { ok: false };
+}
+
+app.get('/api/shows', viewerReadLimit, async (req, res) => {
+    if (DISCORD_BOT_TOKEN && Date.now() - showsAt > SHOWS_MAX_AGE) {
+        if (!showsAsking) {
+            showsAsking = readShows()
+                .then(a => { showsAnswer = a; })
+                .catch(err => { console.warn('Show times: ' + err.message); })  // keep the last good answer
+                .finally(() => { showsAt = Date.now(); showsAsking = null; });
+        }
+        await showsAsking;
+    }
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(showsAnswer);
+});
+
 app.post('/api/push-stream-status', (req, res) => {
     const providedSecret = req.headers['x-push-secret'];
     if (!secretOk(providedSecret, PUSH_SECRET)) {
